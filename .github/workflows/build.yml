@@ -57,6 +57,18 @@ jobs:
       - name: Run the demos and check their output
         run: scripts/test.sh
 
+      - name: Node-API conformance table
+        run: |
+          scripts/conformance.sh
+          cat out/node-api-conformance.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: node-api-conformance
+          path: |
+            out/node-api-conformance.json
+            out/node-api-conformance.md
+
   demo-macos:
     # macOS only on hermes-* release tags (one line to run it everywhere: set this to `true`).
     if: startsWith(github.ref, 'refs/tags/hermes-')

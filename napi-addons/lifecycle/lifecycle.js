@@ -2,6 +2,11 @@
 //
 // In napi-host the addon is preloaded as a global (globalThis.lifecycle); in Node
 // it is require()'d. Output is identical on both, so scripts/test.sh diffs it.
+//
+// Finalizer observability: drop the finalizable object and, if a runtime exposes
+// gc() (Node with --expose-gc), force a collection, then read finalizedCount().
+// The env cleanup hook prints "cleanup hook ran" from C at teardown. Both feed
+// the conformance table; a hook that never runs on a runtime is a real row.
 
 const L = globalThis.lifecycle || require('./lifecycle.node');
 const log = globalThis.print || console.log;
@@ -21,10 +26,20 @@ async function main() {
   });
   log("tsfn sum", sum);
 
-  // 3. finalizer attach (status only; GC timing is not deterministic)
-  log("finalizer", L.attachFinalizer({}));
+  // 3. finalizer: attach one to an object, drop the reference, force GC if the
+  //    runtime offers it (Node with --expose-gc), then read how many ran.
+  //    Finalizers run on a later turn, so both print 0 here; finalizer.js collects and waits.
+  (function attachAndDrop() {
+    const finalizable = {};
+    L.attachFinalizer(finalizable);
+    // finalizable goes out of scope here with no remaining reference.
+  })();
+  if (typeof globalThis.gc === "function") {
+    globalThis.gc();
+  }
+  log("finalized", L.finalizedCount());
 
-  // 4. env cleanup hook (status only; it runs at env teardown)
+  // 4. env cleanup hook: runs at env teardown and prints "cleanup hook ran" from C.
   log("cleanup hook", L.hook());
 
   log("done");
