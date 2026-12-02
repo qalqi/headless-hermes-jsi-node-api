@@ -28,7 +28,7 @@ async function main() {
 
   // 3. finalizer: attach one to an object, drop the reference, force GC if the
   //    runtime offers it (Node with --expose-gc), then read how many ran.
-  //    The host has no gc() trigger, so its count stays 0 — a documented gap.
+  //    Finalizers run on a later turn, so both print 0 here; finalizer.js collects and waits.
   (function attachAndDrop() {
     const finalizable = {};
     L.attachFinalizer(finalizable);

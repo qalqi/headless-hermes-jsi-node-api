@@ -45,6 +45,8 @@ check          napi-lifecycle "$out/napi-host/napi-host" "$root/napi-addons/life
                                 "$out/napi-addons/lifecycle/lifecycle.node"
 check          napi-liveness  "$out/napi-host/napi-host" "$root/napi-addons/lifecycle/liveness.js" \
                                 "$out/napi-addons/lifecycle/lifecycle.node"
+check          napi-finalizer "$out/napi-host/napi-host" "$root/napi-addons/lifecycle/finalizer.js" \
+                              "$out/napi-addons/lifecycle/lifecycle.node"
 check          napi-lifecycle-stress "$out/napi-host/napi-host" "$root/napi-addons/lifecycle/stress-lifecycle.js" \
                                          "$out/napi-addons/lifecycle/lifecycle.node"
 check          napi-rust      "$out/napi-host/napi-host" "$root/napi-addons/rust/demo.js" \

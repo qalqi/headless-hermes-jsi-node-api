@@ -1,172 +1,122 @@
 #!/usr/bin/env python3
-"""Generate the Node-API 10 conformance table (JSON + Markdown).
+"""Generate the Node-API conformance table (JSON + Markdown) for one napi-host build.
 
-Reads:
-  scripts/napi10-functions.json   – canonical function list (committed)
-  nm -D build/napi-host/napi-host – exported symbols from the CI build
+Inputs:
+  scripts/node-api-symbols.json   every Node-API 10 function and the version it arrived in (scripts/node-api-symbols.py)
+  --exports FILE                  `nm -D` of napi-host: the functions the host exports to addons
+  --imports FILE                  lines "<demo>\t<symbol>": what each tested demo's addon imports (`nm -D -u`),
+                                  written by scripts/conformance.sh from scripts/test.sh
 
-Writes:
-  out/  node-api-conformance.json  – machine-readable release asset
-  out/  node-api-conformance.md    – human-readable release asset
+Columns:
+  exported      the host exports the symbol, so an addon that calls it loads. It says nothing about behaviour.
+  exercised by  the demos in scripts/test.sh whose addon imports it; their output matches Node's (expected/).
+  note          known differences in behaviour (KNOWN below) and gaps found by the demos.
 
-Symbol matching:
-  Hermes exports most Node-API entry points under the `napi_` prefix, but a few
-  (the external-string functions) are exported under `node_api_`. A function is
-  counted as implemented if EITHER `napi_<name>` OR the Hermes alias
-  `node_api_<rest>` is present in the export list.
-
-Usage (CI):
-  nm -D build/napi-host/napi-host > out/exports.txt
-  python3 scripts/gen-conformance.py \
-      --exports out/exports.txt \
-      --napi-host-version 0.2.1 \
-      --hermes-commit "$(cat HERMES_COMMIT)" \
-      --out out/
+Writes <out>/node-api-conformance.json and <out>/node-api-conformance.md.
 """
-import argparse, json, sys, os
+import argparse, json, os, sys
+from collections import defaultdict
 
-# Known-partial entries. Authoritative: even if a symbol IS exported, these are
-# recorded as "partial" with the reason (from the brief's COMPATIBILITY notes).
-KNOWN_PARTIALS = {
-    "napi_create_external_string_latin1":
-        "Always copies; no zero-copy external-string backing on this Hermes build.",
-    "napi_create_external_string_utf16":
-        "Always copies; no zero-copy external-string backing on this build.",
-    "napi_adjust_external_memory":
-        "Counter only; does not trigger a Hermes GC. A real adjustment needs a host-side hook (item 5).",
-}
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Functions that are part of Node-API 10 but only exported under the node_api_
-# alias in Hermes (external-string). They are NOT in the napi_ header list, so
-# they are enumerated here explicitly and added to the table.
-ALIAS_ONLY = [
-    "napi_create_external_string_latin1",
-    "napi_create_external_string_utf16",
-]
-
-# Test-exercise map: function name -> (demo name(s) in test.sh, description)
-EXERCISE_MAP = {
-    "napi_create_external_arraybuffer":  ("napi-lifecycle", "lifecycle.js: ext(8) -> ArrayBuffer.byteLength"),
-    "napi_create_threadsafe_function":    ("napi-async,napi-lifecycle", "async demo + lifecycle stress (8 threads x 256 calls)"),
-    "napi_call_threadsafe_function":      ("napi-async,napi-lifecycle", "emitBlocked + stress-lifecycle"),
-    "napi_release_threadsafe_function":   ("napi-async,napi-lifecycle", "worker thread releases after final tick"),
-    "napi_ref_threadsafe_function":       ("napi-liveness", "liveness.js: createLoop refs the event loop"),
-    "napi_unref_threadsafe_function":     ("napi-liveness", "liveness.js: unrefLoop lets the process exit"),
-    "napi_acquire_threadsafe_function":   ("napi-lifecycle", "exported by the host; no dedicated demo yet"),
-    "napi_add_finalizer":                 ("napi-lifecycle", "lifecycle.js: attachFinalizer({}) -> finalizedCount()"),
-    "napi_add_env_cleanup_hook":          ("napi-lifecycle", "lifecycle.js: hook() -> 'cleanup hook ran' at teardown"),
-    "napi_remove_env_cleanup_hook":       (None, "Not exercised by a demo yet."),
-    "napi_create_async_work":             ("napi-async", "async demo: asyncAdd resolves a promise via the worker pool"),
-    "napi_queue_async_work":              ("napi-async", "async demo: asyncAdd queues on the host event loop"),
-    "napi_cancel_async_work":             (None, "Not exercised by a demo yet."),
-    "napi_delete_async_work":            ("napi-async", "async demo: asyncAdd_complete calls napi_delete_async_work"),
-    "napi_create_promise":               ("napi-async", "async demo: asyncAdd resolves a napi_promise"),
-    "napi_resolve_deferred":             ("napi-async", "async demo: asyncAdd_complete resolves the promise"),
-    "napi_reject_deferred":             (None, "Not exercised by a demo yet."),
-    "napi_create_external":              (None, "Not exercised by a demo yet."),
+# Behaviour that differs from Node although the symbol is exported. Add a row when a demo or a reading of Hermes'
+# implementation shows it; remove it when fixed.
+KNOWN = {
+    "node_api_create_external_string_latin1": "Always copies the string; `copied` is set to true.",
+    "node_api_create_external_string_utf16": "Always copies the string; `copied` is set to true.",
+    "napi_adjust_external_memory": "Keeps a counter only; it doesn't change when Hermes collects garbage.",
 }
 
 
-def parse_exports(path):
-    """Read an `nm -D` export; return every exported napi_*/node_api_* symbol."""
+def exported_symbols(path):
     syms = set()
-    with open(path) as f:
-        for line in f:
-            for tok in line.split():
-                if tok.startswith("napi_") or tok.startswith("node_api_"):
-                    syms.add(tok)
-                    break
+    for line in open(path):
+        parts = line.split()
+        # nm -D: "<addr> T name" for definitions; "U name" for imports (ignored here).
+        if len(parts) >= 3 and parts[-2] in ("T", "W", "i"):
+            syms.add(parts[-1].split("@")[0])
     return syms
 
 
-def implemented(name, exported):
-    """True if the `napi_` symbol OR the Hermes `node_api_` alias is exported."""
-    if name in exported:
-        return True
-    return name.replace("napi_", "node_api_", 1) in exported
+def imports_by_symbol(path):
+    users = defaultdict(set)
+    if path and os.path.exists(path):
+        for line in open(path):
+            demo, _, sym = line.strip().partition("\t")
+            if sym:
+                users[sym].add(demo)
+    return users
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--exports", required=True)
-    ap.add_argument("--napi-host-version", default="0.2.0")
-    ap.add_argument("--hermes-commit", default="unknown")
+    ap.add_argument("--imports")
+    ap.add_argument("--napi-host-version", required=True)
+    ap.add_argument("--hermes-commit", required=True)
     ap.add_argument("--out", default="out")
     args = ap.parse_args()
 
-    with open("scripts/napi10-functions.json") as f:
-        spec = json.load(f)
-    funcs = list(spec["functions"])
-    for a in ALIAS_ONLY:
-        if a not in funcs:
-            funcs.append(a)
-    funcs.sort()
-
-    exported = parse_exports(args.exports)
+    spec = json.load(open(os.path.join(root, "scripts", "node-api-symbols.json")))
+    exported = exported_symbols(args.exports)
+    users = imports_by_symbol(args.imports)
 
     rows = []
-    for name in funcs:
-        if implemented(name, exported):
-            if name in KNOWN_PARTIALS:
-                status, note = "partial", KNOWN_PARTIALS[name]
-            else:
-                status, note = "yes", ""
-        else:
-            status, note = "no", "Symbol not exported by the host binary."
-        ex = EXERCISE_MAP.get(name)
+    for f in spec["functions"]:
+        name = f["name"]
         rows.append({
             "function": name,
-            "status": status,
-            "note": note,
-            "exercised_by": ex[0] if ex else None,
-            "exercise_desc": ex[1] if ex else None,
+            "since": f["since"],
+            "exported": name in exported,
+            "exercised_by": sorted(users.get(name, ())),
+            "note": KNOWN.get(name, ""),
         })
 
-    counts = {"yes": 0, "partial": 0, "no": 0}
-    for r in rows:
-        counts[r["status"]] += 1
-
+    total = len(rows)
+    n_exported = sum(r["exported"] for r in rows)
+    n_exercised = sum(bool(r["exercised_by"]) for r in rows)
     table = {
-        "title": "headless-hermes Node-API 10 conformance table",
         "napi_host_version": args.napi_host_version,
         "hermes_commit": args.hermes_commit,
         "napi_version": spec["napi_version"],
-        "source": spec["source"],
-        "total_functions": len(funcs),
-        "counts": counts,
+        "function_list": spec["source"],
+        "functions": total,
+        "exported": n_exported,
+        "exercised": n_exercised,
+        "known_differences": sorted(KNOWN),
         "rows": rows,
     }
-
     os.makedirs(args.out, exist_ok=True)
-    with open(os.path.join(args.out, "node-api-conformance.json"), "w") as f:
-        json.dump(table, f, indent=2)
-        f.write("\n")
+    with open(os.path.join(args.out, "node-api-conformance.json"), "w") as fh:
+        json.dump(table, fh, indent=1)
+        fh.write("\n")
 
-    md = []
-    md.append("# Node-API 10 Conformance - headless-hermes")
-    md.append("")
-    md.append("| | |")
-    md.append("|---|---|")
-    md.append(f"| napi-host version | `{args.napi_host_version}` |")
-    md.append(f"| Hermes commit | `{args.hermes_commit}` |")
-    md.append(f"| Node-API version | {spec['napi_version']} |")
-    md.append(f"| Source | {spec['source']} |")
-    md.append(f"| Total functions | {len(funcs)} |")
-    md.append(f"| yes / partial / no | {counts['yes']} / {counts['partial']} / {counts['no']} |")
-    md.append("")
-    md.append("| Function | Status | Note | Exercised by |")
-    md.append("|---|---|---|---|")
+    md = [
+        f"# Node-API {spec['napi_version']} on napi-host {args.napi_host_version}",
+        "",
+        f"Hermes `static_h` [`{args.hermes_commit[:12]}`](https://github.com/facebook/hermes/commit/{args.hermes_commit}).",
+        f"Function list: {spec['source']} ({total} functions).",
+        "",
+        f"- **Exported**: {n_exported} of {total}. The host exports the symbol, so an addon that calls it loads;"
+        " this alone says nothing about behaviour.",
+        f"- **Exercised**: {n_exercised} of {total}. A demo in `scripts/test.sh` imports it and its output matches"
+        " Node's.",
+        f"- **Known differences**: {len(KNOWN)} (in the notes).",
+        "",
+        "| Function | Since | Exported | Exercised by | Note |",
+        "|---|---|---|---|---|",
+    ]
     for r in rows:
-        ex = r["exercised_by"] if r["exercised_by"] else "-"
-        md.append(f"| `{r['function']}` | {r['status']} | {r['note']} | {ex} |")
-    md.append("")
+        md.append(
+            f"| `{r['function']}` | {r['since']} | {'yes' if r['exported'] else '**no**'} | "
+            f"{', '.join(r['exercised_by']) or '-'} | {r['note']} |"
+        )
+    with open(os.path.join(args.out, "node-api-conformance.md"), "w") as fh:
+        fh.write("\n".join(md) + "\n")
 
-    with open(os.path.join(args.out, "node-api-conformance.md"), "w") as f:
-        f.write("\n".join(md) + "\n")
-
-    print(f"Wrote {args.out}/node-api-conformance.json and .md "
-          f"({len(funcs)} functions: {counts['yes']} yes, "
-          f"{counts['partial']} partial, {counts['no']} no)", file=sys.stderr)
+    missing = [r["function"] for r in rows if not r["exported"]]
+    print(f"{total} functions: {n_exported} exported, {n_exercised} exercised by demos; not exported: "
+          f"{', '.join(missing) or 'none'}", file=sys.stderr)
 
 
 if __name__ == "__main__":
