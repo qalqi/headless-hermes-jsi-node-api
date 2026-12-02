@@ -7,8 +7,13 @@ Metro, no simulator, no device. One `npm i`, and Hermes runs on your laptop and 
 [![build](https://github.com/qalqi/headless-hermes-jsi-node-api/actions/workflows/build.yml/badge.svg)](https://github.com/qalqi/headless-hermes-jsi-node-api/actions/workflows/build.yml)
 
 ```sh
-npm i -D @qalqi/headless-hermes
+npm i -D @qalqi/headless-hermes      # or
+pnpm add -D @qalqi/headless-hermes   # or
+yarn add -D @qalqi/headless-hermes
 ```
+
+The prebuilt engine comes as a platform package that npm, pnpm and Yarn pick for your machine. Yarn's Plug'n'Play
+unpacks it (`preferUnplugged`), since native binaries can't run from a zip.
 
 ```js
 // fib.js
@@ -20,6 +25,8 @@ print(`fib(25) = ${fib(25)} on Hermes ${HermesInternal.getRuntimeProperties()["O
 $ npx hermes fib.js
 fib(25) = 75025 on Hermes 1.0.0
 ```
+
+`pnpm exec hermes fib.js` and `yarn hermes fib.js` do the same.
 
 ## Does my code run on Hermes?
 
@@ -48,7 +55,28 @@ The same check in GitHub Actions, no install step:
 
 ```yaml
 - run: npx -y -p @qalqi/headless-hermes hermes test/hermes-smoke.js
+# or: pnpm --package=@qalqi/headless-hermes dlx hermes test/hermes-smoke.js
+# or: yarn dlx -p @qalqi/headless-hermes hermes test/hermes-smoke.js
 ```
+
+## Does it match my app? `headless-hermes doctor`
+
+Checks the installed engine and its tools. In a React Native project, it also compares the bytecode version your
+app's `hermesc` writes with this Hermes, and the Node-API versions your addons declare. Precompiled `.hbc` files
+only run on a VM with the same bytecode version; plain `.js` always runs. For example, React Native 0.85 with its
+default `hermes-compiler`:
+
+```console
+$ npx headless-hermes doctor
+ok    platform      linux-x64: node_modules/@qalqi/headless-hermes-linux-x64
+ok    build         @qalqi/headless-hermes 0.2.1, Hermes static_h 64d47e223980, Node-API 10
+ok    tools         hermes runs; HBC bytecode version 100
+info  react-native  react-native 0.85.3 in package.json (not installed)
+warn  bytecode      the app's hermesc (hermes-compiler 250829098.0.10) writes bytecode 98, this Hermes runs 100: run the .js sources here, not .hbc files, or use a @qalqi/headless-hermes release on bytecode 98
+info  node-api      no installed package declares Node-API versions (binary.napi_versions)
+```
+
+`--json` prints the same checks as JSON. The exit code is 1 when a check fails; warnings don't fail it.
 
 ## Compile to bytecode
 
@@ -168,8 +196,26 @@ const hermes = require('@qalqi/headless-hermes');
 hermes.includeDir();     // headers
 hermes.libDir();         // libhermesvm
 hermes.bin('napi-host'); // path to a tool
-hermes.buildInfo();      // the exact Hermes commit
+hermes.cmakeDir();       // find_package(headless_hermes)
+hermes.pkgConfigDir();   // pkg-config headless-hermes
+hermes.buildInfo();      // { version, platform, hermes: { commit, bytecodeVersion, … }, nodeApi: { version } }
 ```
+
+### From CMake or pkg-config
+
+```cmake
+find_package(headless_hermes CONFIG REQUIRED)   # -DCMAKE_PREFIX_PATH=$(node -p "require('@qalqi/headless-hermes').cmakeDir()")
+add_executable(host host.cpp)
+target_link_libraries(host PRIVATE headless_hermes::hermesvm)
+```
+
+```sh
+export PKG_CONFIG_PATH=$(node -p "require('@qalqi/headless-hermes').pkgConfigDir()")
+g++ host.cpp $(pkg-config --cflags --libs headless-hermes) -o host
+```
+
+`headless_hermes::addon` builds a Node-API addon. The GitHub Release archives also carry the VM's static libraries,
+and with them `headless_hermes::napi`, for a Node-API host of your own.
 
 ## Which Hermes?
 

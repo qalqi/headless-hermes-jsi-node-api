@@ -28,7 +28,8 @@ for archive in "$root"/dist/hermes-*.tar.gz; do
   cp "$src/include/headless_hermes.h" "$pkg/include/"
   cp -P "$src"/lib/libhermesvm.* "$pkg/lib/" 2>/dev/null || cp -P "$src"/lib/libhermes.* "$pkg/lib/"
   for t in hermes hermesc hermes-jsi-run napi-host; do [ -f "$src/bin/$t" ] && cp "$src/bin/$t" "$pkg/bin/"; done
-  cp "$src/LICENSE" "$src/LICENSE-hermes" "$src/BUILD-INFO.txt" "$pkg/"
+  cp "$src/LICENSE" "$src/LICENSE-hermes" "$src/BUILD-INFO.txt" "$src/BUILD-INFO.json" "$pkg/"
+  cp -R "$src/lib/cmake" "$src/lib/pkgconfig" "$pkg/lib/"
   cat > "$pkg/package.json" <<JSON
 {
   "name": "@qalqi/$name",
@@ -39,7 +40,8 @@ for archive in "$root"/dist/hermes-*.tar.gz; do
   "os": ["$npm_os"],
   "cpu": ["$arch"],
   "hermes": { "commit": "$commit" },
-  "files": ["include/", "lib/", "bin/", "LICENSE", "LICENSE-hermes", "BUILD-INFO.txt"]
+  "preferUnplugged": true,
+  "files": ["include/", "lib/", "bin/", "LICENSE", "LICENSE-hermes", "BUILD-INFO.txt", "BUILD-INFO.json"]
 }
 JSON
   rm -rf "$src"

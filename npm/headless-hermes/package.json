@@ -22,7 +22,8 @@
     "hermes": "bin/hermes.js",
     "hermesc": "bin/hermesc.js",
     "hermes-jsi-run": "bin/hermes-jsi-run.js",
-    "napi-host": "bin/napi-host.js"
+    "napi-host": "bin/napi-host.js",
+    "headless-hermes": "bin/headless-hermes.js"
   },
   "files": [
     "index.js",
