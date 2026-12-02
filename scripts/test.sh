@@ -41,6 +41,14 @@ check          napi-async     "$out/napi-host/napi-host" "$root/napi-addons/asyn
                               "$out/napi-addons/async/async_addon.node"
 check          napi-async-stress "$out/napi-host/napi-host" "$root/napi-addons/async/stress.js" \
                                  "$out/napi-addons/async/async_addon.node"
+check          napi-lifecycle "$out/napi-host/napi-host" "$root/napi-addons/lifecycle/lifecycle.js" \
+                                "$out/napi-addons/lifecycle/lifecycle.node"
+check          napi-liveness  "$out/napi-host/napi-host" "$root/napi-addons/lifecycle/liveness.js" \
+                                "$out/napi-addons/lifecycle/lifecycle.node"
+check          napi-finalizer "$out/napi-host/napi-host" "$root/napi-addons/lifecycle/finalizer.js" \
+                              "$out/napi-addons/lifecycle/lifecycle.node"
+check          napi-lifecycle-stress "$out/napi-host/napi-host" "$root/napi-addons/lifecycle/stress-lifecycle.js" \
+                                         "$out/napi-addons/lifecycle/lifecycle.node"
 check          napi-rust      "$out/napi-host/napi-host" "$root/napi-addons/rust/demo.js" \
                               "$out/napi-addons/rust/rust_addon.node"
 check_expected compare-jsi    compare "$out/compare/compare-jsi"  "$root/compare/demo.js"

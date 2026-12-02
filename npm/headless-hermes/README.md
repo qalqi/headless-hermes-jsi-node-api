@@ -134,7 +134,22 @@ $ npx napi-host demo/app.js
 hello from Node-API | add(20, 22) = 42
 ```
 
-Async work, thread-safe functions and Promises work: the host runs the event loop they need.
+The host runs the event loop addons need, and they behave as on Node:
+- **Async work**, and **Promises** resolved from other threads.
+- **Thread-safe functions**: a referenced one keeps the process alive, and after `unref`/`release` it exits.
+- **External array buffers**, **finalizers** and **env cleanup hooks**.
+
+`gc()` is always there (Hermes' own), so a test can collect garbage and check that its finalizers ran. Every addon
+example in the repository prints the same output on `napi-host` as on Node, and CI runs them under AddressSanitizer
+and Valgrind.
+
+**Which Node-API functions?** `napi-host` exports all 155 functions of Node-API 10. Each
+[release](https://github.com/qalqi/headless-hermes-jsi-node-api/releases) attaches `node-api-conformance.md` and
+`.json`, which give for every function:
+- the Node-API version it arrived in;
+- whether `napi-host` exports it;
+- which tested examples call it;
+- known differences: external strings are always copied, and `napi_adjust_external_memory` only keeps a count.
 
 ## What you get
 

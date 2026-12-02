@@ -49,7 +49,7 @@ jobs:
           cmake -S . -B build -G Ninja \
             -DHERMES_SRC_DIR="$HERMES_SRC_DIR" \
             -DHERMES_BUILD_DIR="$HERMES_BUILD_DIR"
-          cmake --build build --target napi-host napi_hello napi_async
+          cmake --build build --target napi-host napi_hello napi_async napi_lifecycle
 
       - name: Valgrind leak/error gate (authoritative, blocking)
         run: |
@@ -58,13 +58,20 @@ jobs:
             napi-addons/async/demo.js \
             build/napi-addons/async/async_addon.node
 
+      - name: Valgrind leak/error gate (lifecycle, blocking)
+        run: |
+          scripts/valgrind-check.sh \
+            build/napi-host/napi-host \
+            napi-addons/lifecycle/lifecycle.js \
+            build/napi-addons/lifecycle/lifecycle.node
+
       - name: Build the host + C addons with ASan/LSan
         run: |
           cmake -S . -B build-asan -G Ninja \
             -DHERMES_SRC_DIR="$HERMES_SRC_DIR" \
             -DHERMES_BUILD_DIR="$HERMES_BUILD_DIR" \
             -DHH_ENABLE_ASAN=ON
-          cmake --build build-asan --target napi-host napi_hello napi_async
+          cmake --build build-asan --target napi-host napi_hello napi_async napi_lifecycle
 
       - name: ASan/LSan leak gate under load (blocking)
         run: |
@@ -73,3 +80,11 @@ jobs:
             build-asan/napi-host/napi-host \
             napi-addons/async/stress.js \
             build-asan/napi-addons/async/async_addon.node
+
+      - name: ASan/LSan leak gate, lifecycle stress (blocking)
+        run: |
+          DEMOS_BUILD_DIR="$GITHUB_WORKSPACE/build-asan" \
+          scripts/asan-check.sh \
+            build-asan/napi-host/napi-host \
+            napi-addons/lifecycle/stress-lifecycle.js \
+            build-asan/napi-addons/lifecycle/lifecycle.node

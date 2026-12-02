@@ -60,9 +60,9 @@ fi
 
 # Gate leaks only when a frame is this project's source (whole-archived Hermes is background).
 if grep -qiE 'leak|ERROR: AddressSanitizer' "$report" \
-   && grep -qE 'napi-host\.cpp|napi-addons/async/async\.c|napi-addons/hello/hello\.c' "$report"; then
+   && grep -qE 'napi-host\.cpp|napi-addons/async/async\.c|napi-addons/hello/hello\.c|napi-addons/lifecycle/lifecycle\.c' "$report"; then
   echo "asan-check: leak/error attributed to this project's source:"
-  grep -nE 'LeakSanitizer|AddressSanitizer|Direct leak|Indirect leak|napi-host\.cpp|napi-addons/(async/async|hello/hello)\.c' "$report"
+  grep -nE 'LeakSanitizer|AddressSanitizer|Direct leak|Indirect leak|napi-host\.cpp|napi-addons/(async/async|hello/hello|lifecycle/lifecycle)\.c' "$report"
   exit 1
 fi
 
