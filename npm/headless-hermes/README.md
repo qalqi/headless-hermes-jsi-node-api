@@ -219,7 +219,20 @@ and with them `headless_hermes::napi`, for a Node-API host of your own.
 
 ## Which Hermes?
 
-A pinned commit of Hermes' `static_h` branch, the one with JSI and Node-API (it reports itself as Hermes 1.0.0).
+A pinned commit of Hermes' `static_h` branch, the one with JSI and Node-API (it reports itself as Hermes 1.0.0), on
+HBC bytecode version 100. That is ahead of every React Native release so far: an app's JavaScript runs here, but its
+precompiled `.hbc` files don't (`headless-hermes doctor` checks a project):
+
+| React Native | Expo SDK | Its Hermes (`hermes-compiler`) | HBC bytecode |
+|---|---|---|---|
+| 0.83 | 55 | 0.14.1 | 96 |
+| 0.84 | | 250829098.0.7 – 0.9 | 98 |
+| 0.85 | 56 | 250829098.0.10 | 98 |
+| 0.86, 0.87 | 57 (0.86) | 250829098.0.16 – 0.17 | 98 |
+| 0.88 | 58 | 260318099.0.4 – 0.5 | 99 |
+| 0.89 (RC) | | 260318099.0.9 | 99 |
+
+
 `buildInfo()` prints the commit; the repository's README maps every release to its Hermes commit. Every version is
 built and published by GitHub Actions with [npm provenance](https://docs.npmjs.com/generating-provenance-statements),
 so each tarball links to the run and source that built it.
