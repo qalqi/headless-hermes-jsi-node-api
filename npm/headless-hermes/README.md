@@ -181,6 +181,23 @@ so each tarball links to the run and source that built it.
 Only need `hermesc` to compile bytecode for a React Native release build? Use Meta's
 [`hermes-compiler`](https://www.npmjs.com/package/hermes-compiler). This package is for running and embedding Hermes.
 
+## What's new in 0.2.1
+
+- **Hermes** `static_h` [`64d47e22`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd)
+  (2026-11-30). 0.2.0 was built on `d41288df`.
+- **The Node-API lifecycle is tested against Node.** New examples cover:
+  - external array buffers;
+  - blocking thread-safe functions;
+  - event-loop liveness (`ref`/`unref`/`release`);
+  - finalizers after `gc()`;
+  - env cleanup hooks.
+
+  Each prints the same output on `napi-host` as on Node.
+- **Memory-checked.** The addon examples and their stress variants (8 threads × 256 calls) run under
+  AddressSanitizer/LeakSanitizer and Valgrind in CI.
+- **A Node-API conformance table** comes with every release: `node-api-conformance.md` and `.json`. All 155 functions
+  of Node-API 10 are exported.
+
 ## License
 
 Packaging: Apache-2.0. Hermes: MIT, Meta Platforms, Inc. and affiliates (`LICENSE-hermes` in each platform package).
