@@ -47,6 +47,7 @@ jobs:
         run: |
           scripts/build.sh
           scripts/test.sh
+          scripts/test-cli.sh
 
       - name: Package
         run: scripts/package.sh

@@ -5,7 +5,7 @@ timers, and an event loop that native code on other threads can post results bac
 desktop or in CI without React Native.
 
 ```sh
-hermes-jsi-run <script.js> [<library> ...]
+hermes-jsi-run [--json | --json=<file>] <script.js> [<library> ...]
 ```
 
 | The script gets | |
@@ -14,8 +14,16 @@ hermes-jsi-run <script.js> [<library> ...]
 | `setTimeout`, `setInterval`, `setImmediate` and their `clear…`, `queueMicrotask` | microtasks are drained after the script and after every task |
 | `print` | as in the `hermes` tool |
 
-An uncaught exception prints `Uncaught <stack>` to stderr and exits with 1; otherwise the process exits with 0 once no
-timers, posted tasks or refs remain.
+Exit codes: 0 once no timers, posted tasks or refs remain; 1 after an uncaught exception (printed as `Uncaught <stack>`
+on stderr); 2 when the host fails (bad arguments, a script that can't be read, a library that doesn't load). With
+`--json`, one JSON object goes to stderr at exit (or to the file) instead of the error text:
+
+```console
+$ hermes-jsi-run --json throw.js; echo "exit $?"
+before
+{"ok":false,"exitCode":1,"error":{"kind":"js","message":"Uncaught Error: boom\n    at global (throw.js:2:16)"}}
+exit 1
+```
 
 ## Writing a library
 

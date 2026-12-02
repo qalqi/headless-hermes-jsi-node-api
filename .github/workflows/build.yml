@@ -55,7 +55,9 @@ jobs:
         run: scripts/build.sh
 
       - name: Run the demos and check their output
-        run: scripts/test.sh
+        run: |
+          scripts/test.sh
+          scripts/test-cli.sh
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -114,4 +116,6 @@ jobs:
         run: scripts/build.sh
 
       - name: Run the demos and check their output
-        run: scripts/test.sh
+        run: |
+          scripts/test.sh
+          scripts/test-cli.sh
