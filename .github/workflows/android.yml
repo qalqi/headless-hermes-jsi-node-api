@@ -1,0 +1,51 @@
+name: android
+
+# napi-host and hermes-jsi-run for Android arm64 (bionic), cross-built with the NDK, packaged with the C addon examples
+# as android-arm64-hermes-<commit12>.tar.gz (a release asset, not an npm package). Runs on a phone with adb push and
+# adb shell (scripts/android-run-examples.sh); CI can only build it.
+on:
+  workflow_dispatch:
+  workflow_call:
+  pull_request:
+    paths:
+      - .github/workflows/android.yml
+      - scripts/build-android.sh
+      - scripts/android-run-examples.sh
+
+permissions:
+  contents: read
+
+jobs:
+  android-arm64:
+    runs-on: ubuntu-latest
+    env:
+      HERMES_SRC_DIR: ${{ github.workspace }}/.hermes/src
+      HERMES_BUILD_DIR: ${{ github.workspace }}/.hermes/build
+      NDK_VERSION: 27.2.12479018
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Tools and the NDK (pinned)
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ninja-build
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK=$ANDROID_SDK_ROOT/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Cache the Hermes builds (host and Android)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .hermes
+          key: hermes-android-arm64-${{ runner.os }}-${{ hashFiles('HERMES_COMMIT', 'scripts/build-hermes.sh', 'scripts/build-android.sh') }}
+
+      - name: Build Hermes for the host (its compiler is used by the cross build)
+        run: scripts/build-hermes.sh
+
+      - name: Cross-build for Android arm64 and package
+        run: scripts/build-android.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-arm64
+          path: |
+            dist/android-arm64-*.tar.gz
+            dist/android-arm64-*.tar.gz.sha256

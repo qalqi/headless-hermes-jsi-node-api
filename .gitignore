@@ -7,3 +7,4 @@ npm/out/
 napi-addons/rust/target/
 napi-addons/rust/Cargo.lock
 out/
+build-android-arm64/
