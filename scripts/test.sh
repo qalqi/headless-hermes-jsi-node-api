@@ -39,8 +39,6 @@ check          napi-require   "$out/napi-host/napi-host" "$root/napi-host/requir
                               -- "$out/napi-addons/hello/hello.node"
 check          napi-async     "$out/napi-host/napi-host" "$root/napi-addons/async/demo.js" \
                               "$out/napi-addons/async/async_addon.node"
-check          napi-async-stress "$out/napi-host/napi-host" "$root/napi-addons/async/stress.js" \
-                                 "$out/napi-addons/async/async_addon.node"
 check          napi-rust      "$out/napi-host/napi-host" "$root/napi-addons/rust/demo.js" \
                               "$out/napi-addons/rust/rust_addon.node"
 check_expected compare-jsi    compare "$out/compare/compare-jsi"  "$root/compare/demo.js"

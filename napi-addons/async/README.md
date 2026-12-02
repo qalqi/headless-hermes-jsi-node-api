@@ -8,17 +8,26 @@ A C Node-API addon demonstrating asynchronous worker execution (`napi_create_asy
 ./build/napi-host/napi-host napi-addons/async/demo.js ./build/napi-addons/async/async_addon.node
 ```
 
-## Stress and the ASan/LSan leak gate
+## Leak checking (ASan / Valgrind)
 
-`stress.js` drives this addon under load: a batch of `asyncAdd` promises resolved
-by the host's worker pool, and several `pthread`s each emitting many thread-safe
-ticks. The output is deterministic, so `scripts/test.sh` runs it on Linux and macOS
-and diffs it against `expected/napi-async-stress.txt`.
+The `napi-asan` CI job exercises this addon's async paths under memory checks,
+on the pinned Hermes **as-is** (whole-archived, not re-instrumented):
 
-The CI `napi-asan` job builds `napi-host`, `napi_hello` and `napi_async` with
-`-DHH_ENABLE_ASAN=ON` (AddressSanitizer + LeakSanitizer on the host and the C
-addons only; the pinned Hermes stays the cached as-is build, so the leak check is
-scoped to this host's and the addons' own allocations, not Hermes' GC heap). It
-runs the stress demo and fails only if a reported leak points at `napi-host.cpp`,
-`napi-addons/async/async.c` or `napi-addons/hello/hello.c`, and cross-checks with
-Valgrind at reduced load.
+- **Valgrind (authoritative, blocking).** A normal build of `napi-host` + this
+  addon runs `demo.js` under `valgrind memcheck`
+  (`scripts/valgrind-check.sh`). It fails on any Valgrind error; the whole-archived
+  Hermes background allocations are reported but out of scope.
+- **ASan/LSan (diagnostic, non-blocking).** A second build with
+  `-DHH_ENABLE_ASAN=ON` instruments `napi-host` and the C addons with
+  AddressSanitizer/LeakSanitizer (the pinned Hermes stays as-is, so the check is
+  scoped to the host's and the addons' own allocations, not Hermes' GC heap).
+  `scripts/asan-check.sh` runs `demo.js` under it and fails only if a leak points
+  at `napi-host.cpp` or an addon's source. ASan is kept non-blocking because an
+  ASan-instrumented binary over a whole-archived, uninstrumented Hermes does not
+  always launch on every runner; the step records the outcome and the Valgrind
+  gate stays authoritative.
+
+`-DHH_ENABLE_ASAN` defaults to **OFF**; it only affects these two targets and the
+gate scripts. A deterministic multi-threaded stress example and the full
+Node-API lifecycle suite (external buffers, finalizers, cleanup hooks, event-loop
+liveness) are a follow-up, verified in CI before they join `test.sh`.
