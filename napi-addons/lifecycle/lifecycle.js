@@ -16,6 +16,12 @@ async function main() {
   const ab = L.ext(8);
   log("ext bytes", ab.byteLength);
 
+  // 1b. external buffer (napi_create_external_buffer + finalize): bytes 1..4
+  const buf = L.extBuffer(4);
+  let bufSum = 0;
+  for (let i = 0; i < buf.length; i++) bufSum += buf[i];
+  log("ext buffer", buf.length, bufSum);
+
   // 2. blocking thread-safe function: one worker pthread emits 1..5
   const sum = await new Promise((resolve) => {
     let n = 0, acc = 0;
@@ -41,6 +47,8 @@ async function main() {
 
   // 4. env cleanup hook: runs at env teardown and prints "cleanup hook ran" from C.
   log("cleanup hook", L.hook());
+  // 4b. a hook removed again (napi_remove_env_cleanup_hook) doesn't run at teardown.
+  log("removed hook", L.hookRemoved());
 
   log("done");
 }

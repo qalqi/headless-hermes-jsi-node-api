@@ -20,6 +20,7 @@ git clone https://github.com/qalqi/headless-hermes-jsi-node-api.git
 cd headless-hermes-jsi-node-api
 scripts/build.sh   # builds Hermes at the pinned commit (first run only), then every example
 scripts/test.sh    # runs every example and checks its output
+scripts/test-node.sh  # runs the Node-API examples on Node (22.14+) against the same expected output
 ```
 
 Requirements: CMake 3.22 or later, Ninja, a C++17 compiler and git. Tested on Linux and macOS (Windows is not
