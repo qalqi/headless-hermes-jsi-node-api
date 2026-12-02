@@ -25,6 +25,7 @@
 #include "hermes/Public/RuntimeConfig.h"
 #include "hermes/VM/Runtime.h"
 #include "napi/hermes_napi.h"
+#include "../common/run_report.h"
 
 namespace {
 
@@ -39,7 +40,7 @@ const char *kPrelude =
 std::optional<std::string> readFile(const char *path) {
   std::ifstream fileStream(path);
   if (!fileStream) {
-    std::cerr << path << ": error opening file\n";
+    headless_hermes::report().error(headless_hermes::RunError::Host, std::string(path) + ": error opening file");
     return std::nullopt;
   }
   std::stringstream stringStream;
@@ -79,7 +80,9 @@ std::string napiValueToUtf8(napi_env env, napi_value value) {
   return buf;
 }
 
-bool printAndClearException(napi_env env) {
+bool printAndClearException(
+    napi_env env,
+    headless_hermes::RunError kind = headless_hermes::RunError::JS) {
   bool hasPending = false;
   if (napi_is_exception_pending(env, &hasPending) != napi_ok || !hasPending) {
     return false;
@@ -101,7 +104,7 @@ bool printAndClearException(napi_env env) {
             stackType == napi_string) {
           std::string stack = napiValueToUtf8(env, stackVal);
           if (!stack.empty()) {
-            std::cerr << stack << "\n";
+            headless_hermes::report().error(kind, stack);
             return true;
           }
         }
@@ -109,7 +112,7 @@ bool printAndClearException(napi_env env) {
     }
   }
 
-  std::cerr << "Error: " << napiValueToUtf8(env, exception) << "\n";
+  headless_hermes::report().error(kind, "Error: " + napiValueToUtf8(env, exception));
   return true;
 }
 
@@ -391,7 +394,7 @@ class EventLoop {
   bool drainMicrotasks(napi_env env, hermes::vm::Runtime &runtime) {
     if (runtime.drainJobs() == hermes::vm::ExecutionStatus::EXCEPTION) {
       runtime.clearThrownValue();
-      std::cerr << "Error: uncaught exception in microtask\n";
+      headless_hermes::report().error(headless_hermes::RunError::JS, "Error: uncaught exception in microtask");
       return false;
     }
     bool hasPending = false;
@@ -514,7 +517,7 @@ class EventLoop {
 
   static void onFatalException(void *loop_data, napi_env env, napi_value err) {
     auto *self = static_cast<EventLoop *>(loop_data);
-    std::cerr << "Error: " << napiValueToUtf8(env, err) << "\n";
+    headless_hermes::report().error(headless_hermes::RunError::JS, "Error: " + napiValueToUtf8(env, err));
     {
       std::lock_guard<std::mutex> lock(self->mu_);
       self->fatalError_ = true;
@@ -836,15 +839,19 @@ bool registerHostGlobals(napi_env env, EventLoop &loop) {
 } // namespace
 
 int main(int argc, char **argv) {
-  if (argc < 2) {
-    std::cerr << "Usage: " << argv[0] << " <script.js> [<addon.node> ...] [-- <script arguments>]\n";
-    return 1;
+  using headless_hermes::report;
+  using headless_hermes::RunError;
+  // Exit codes and --json: common/run_report.h.
+  if (!report().takeOptions(argc, argv) || argc < 2) {
+    report().error(RunError::Host,
+        std::string("Usage: ") + argv[0] + " [--json | --json=<file>] <script.js> [<addon.node> ...] [-- <script arguments>]");
+    return report().finish();
   }
 
   const char *scriptPath = argv[1];
   auto optCode = readFile(scriptPath);
   if (!optCode) {
-    return 1;
+    return report().finish();
   }
 
   EventLoop loop;
@@ -855,13 +862,13 @@ int main(int argc, char **argv) {
   auto runtime = hermes::vm::Runtime::create(rtConfig);
   napi_env env = hermes_napi_create_env(runtime.get(), &host);
   if (!env) {
-    std::cerr << "Error: failed to create Node-API environment\n";
-    return 1;
+    report().error(RunError::Host, "Error: failed to create Node-API environment");
+    return report().finish();
   }
 
   if (!registerHostGlobals(env, loop)) {
-    std::cerr << "Error: failed to register host globals\n";
-    return 1;
+    report().error(RunError::Host, "Error: failed to register host globals");
+    return report().finish();
   }
 
   // Addons before "--" are loaded as globals; what follows "--" is the script's (process.argv).
@@ -874,16 +881,18 @@ int main(int argc, char **argv) {
     const char *addonPath = argv[i];
     napi_handle_scope scope = nullptr;
     if (napi_open_handle_scope(env, &scope) != napi_ok) {
-      std::cerr << "Error: failed to open handle scope\n";
-      return 1;
+      report().error(RunError::Host, "Error: failed to open handle scope");
+      return report().finish();
     }
 
     napi_value exports = nullptr;
     napi_status status = hermes_napi_load_module(env, addonPath, &exports);
     if (status != napi_ok) {
-      printAndClearException(env);
+      if (!printAndClearException(env, RunError::Host)) {
+        report().error(RunError::Host, std::string("Error: cannot load ") + addonPath);
+      }
       napi_close_handle_scope(env, scope);
-      return 1;
+      return report().finish();
     }
 
     napi_value global = nullptr;
@@ -891,20 +900,21 @@ int main(int argc, char **argv) {
     if (napi_get_global(env, &global) != napi_ok ||
         napi_set_named_property(env, global, globalName.c_str(), exports) !=
             napi_ok) {
-      printAndClearException(env);
+      if (!printAndClearException(env, RunError::Host)) {
+        report().error(RunError::Host, std::string("Error: cannot expose ") + addonPath);
+      }
       napi_close_handle_scope(env, scope);
-      return 1;
+      return report().finish();
     }
 
     napi_close_handle_scope(env, scope);
   }
 
-  int exitCode = 0;
   {
     napi_handle_scope scope = nullptr;
     if (napi_open_handle_scope(env, &scope) != napi_ok) {
-      std::cerr << "Error: failed to open handle scope\n";
-      return 1;
+      report().error(RunError::Host, "Error: failed to open handle scope");
+      return report().finish();
     }
 
     // The script runs as the main CommonJS module: require() resolves from its folder.
@@ -915,19 +925,20 @@ int main(int argc, char **argv) {
     if (!runMain || napi_get_global(env, &global) != napi_ok ||
         napi_create_string_utf8(env, scriptPath, NAPI_AUTO_LENGTH, &pathValue) != napi_ok ||
         napi_call_function(env, global, runMain, 1, &pathValue, &result) != napi_ok) {
-      printAndClearException(env);
-      exitCode = 1;
+      if (!printAndClearException(env)) {
+        report().error(RunError::Host, "Error: failed to run the script");
+      }
     }
     napi_close_handle_scope(env, scope);
   }
 
-  if (exitCode == 0 && !loop.run(env, *runtime)) {
-    exitCode = 1;
+  if (!report().failed() && !loop.run(env, *runtime) && !report().failed()) {
+    report().error(RunError::Host, "Error: the event loop stopped");
   }
 
   loop.clearTimers(env);
   loop.shutdownWorkers();
   env = nullptr;
   runtime.reset();
-  return exitCode;
+  return report().finish();
 }
