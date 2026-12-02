@@ -5,6 +5,7 @@ so each can be verified under memory checks and diffed between Node and this hos
 
 - `ext(len)` — `napi_create_external_arraybuffer` over a heap buffer with a real
   freeing finalizer (`napi_create_external_arraybuffer` + finalize).
+- `extBuffer(len)` — `napi_create_external_buffer` over a heap buffer holding 1..len, freed by its finalizer.
 - `emitBlocked(count, cb)` — a blocking `napi_create_threadsafe_function` driven by
   a `pthread` worker (`napi_call_threadsafe_function` + `napi_release_threadsafe_function`).
 - `createLoop(cb)` / `pushTick(v)` / `unrefLoop()` / `releaseLoop()` — the event-loop
@@ -12,6 +13,7 @@ so each can be verified under memory checks and diffed between Node and this hos
   alive; `napi_unref_threadsafe_function` + release let it exit.
 - `attachFinalizer(obj)` / `finalizedCount()` — `napi_add_finalizer`, and how many finalizers have run.
 - `hook()` — `napi_add_env_cleanup_hook`; the hook prints `cleanup hook ran` at teardown.
+- `hookRemoved()` — a hook added and removed again (`napi_remove_env_cleanup_hook`): it must not run.
 
 ## Run
 
