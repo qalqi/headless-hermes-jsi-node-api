@@ -1,0 +1,75 @@
+name: napi-asan
+
+# Leak check for napi-host + the C Node-API addons (item 1 of the v1.0 brief).
+#
+# Hermes is built as-is (the pinned archive, whole-archived in, NOT re-instrumented);
+# only the host and the C addons are instrumented, so the leak check is scoped to the
+# host's and the addons' own allocations, not to Hermes' GC heap. Two build trees:
+#   - build/       a normal build, run under Valgrind on the napi-async demo: the
+#                  authoritative gate (works without the ASan runtime loading).
+#   - build-asan/  an ASan/LSan build, run on the multi-threaded stress demo: it
+#                  proves -fsanitize=address links and runs over the whole-archived
+#                  Hermes, and leaks the host/addon under load.
+# Both gates are BLOCKING. A gate fails only when an error/leak is attributed to this
+# project's source (napi-host.cpp, napi-addons/async/async.c, napi-addons/hello/hello.c);
+# whole-archived-Hermes background is out of scope. Linux-only: LSan ships with the ASan
+# runtime and Valgrind is a Linux tool; macOS is not in regular CI (release tags only).
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  asan:
+    runs-on: ubuntu-latest
+    env:
+      HERMES_SRC_DIR: ${{ github.workspace }}/.hermes/src
+      HERMES_BUILD_DIR: ${{ github.workspace }}/.hermes/build
+      ASAN_OPTIONS: detect_leaks=1:detect_stack_use_after_return=1:abort_on_error=0
+      LSAN_OPTIONS: exitcode=0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ninja-build valgrind
+          cmake --version
+
+      - name: Cache the Hermes build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .hermes
+          key: hermes-asan-${{ runner.os }}-${{ hashFiles('HERMES_COMMIT', 'scripts/build-hermes.sh') }}
+
+      - name: Build Hermes as-is (Release, not re-instrumented)
+        run: scripts/build-hermes.sh
+
+      - name: Build the normal host + C addons (for the Valgrind gate)
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DHERMES_SRC_DIR="$HERMES_SRC_DIR" \
+            -DHERMES_BUILD_DIR="$HERMES_BUILD_DIR"
+          cmake --build build --target napi-host napi_hello napi_async
+
+      - name: Valgrind leak/error gate (authoritative, blocking)
+        run: |
+          scripts/valgrind-check.sh \
+            build/napi-host/napi-host \
+            napi-addons/async/demo.js \
+            build/napi-addons/async/async_addon.node
+
+      - name: Build the host + C addons with ASan/LSan
+        run: |
+          cmake -S . -B build-asan -G Ninja \
+            -DHERMES_SRC_DIR="$HERMES_SRC_DIR" \
+            -DHERMES_BUILD_DIR="$HERMES_BUILD_DIR" \
+            -DHH_ENABLE_ASAN=ON
+          cmake --build build-asan --target napi-host napi_hello napi_async
+
+      - name: ASan/LSan leak gate under load (blocking)
+        run: |
+          DEMOS_BUILD_DIR="$GITHUB_WORKSPACE/build-asan" \
+          scripts/asan-check.sh \
+            build-asan/napi-host/napi-host \
+            napi-addons/async/stress.js \
+            build-asan/napi-addons/async/async_addon.node

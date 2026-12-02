@@ -12,6 +12,8 @@ if (NOT EXISTS "${HERMES_SRC_DIR}/include/hermes/napi/node_api.h")
 endif ()
 
 add_library(napi_hello SHARED hello.c)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../../common/asan.cmake")
+hh_apply_asan(napi_hello)
 target_include_directories(napi_hello PRIVATE "${HERMES_SRC_DIR}/include")
 target_compile_definitions(napi_hello PRIVATE NAPI_VERSION=10)
 set_target_properties(napi_hello PROPERTIES
