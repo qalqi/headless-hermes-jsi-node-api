@@ -24,7 +24,7 @@ jobs:
         run: |
           commit="$(git ls-remote https://github.com/facebook/hermes.git refs/heads/static_h | cut -f1)"
           pinned="$(tr -d '[:space:]' < HERMES_COMMIT)"
-          branch="hermes-update/${commit:0:12}"
+          branch="bump-hermes/${commit:0:12}"
           update=false
           if [ -z "$commit" ]; then echo "::error::could not read static_h"; exit 1; fi
           if [ "$commit" = "$pinned" ]; then echo "HERMES_COMMIT is static_h ($pinned)"
@@ -55,7 +55,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Open a pull request bumping HERMES_COMMIT
         run: |
-          branch="hermes-update/${COMMIT:0:12}"
+          branch="bump-hermes/${COMMIT:0:12}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
