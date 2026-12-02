@@ -53,6 +53,11 @@ endif ()
 find_package(Threads REQUIRED)
 
 add_executable(napi-host napi-host.cpp)
+# ASan/LSan instrumentation (opt-in, -DHH_ENABLE_ASAN=ON): the host is instrumented while the
+# pinned Hermes static libraries stay as-is (whole-archive), so the leak check is scoped to the
+# host's and the addons' own allocations.
+include("${CMAKE_CURRENT_SOURCE_DIR}/../common/asan.cmake")
+hh_apply_asan(napi-host)
 # ../common/console.js and prelude.js (require, process), embedded as C++ raw string literals.
 include("${CMAKE_CURRENT_SOURCE_DIR}/../common/embed.cmake")
 embed_js("${CMAKE_CURRENT_SOURCE_DIR}/../common/console.js" "${CMAKE_CURRENT_BINARY_DIR}/console.js.inc")

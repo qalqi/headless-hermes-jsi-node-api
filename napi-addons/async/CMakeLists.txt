@@ -14,6 +14,8 @@ endif ()
 find_package(Threads REQUIRED)
 
 add_library(napi_async SHARED async.c)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../../common/asan.cmake")
+hh_apply_asan(napi_async)
 target_include_directories(napi_async PRIVATE "${HERMES_SRC_DIR}/include")
 target_compile_definitions(napi_async PRIVATE NAPI_VERSION=10)
 target_link_libraries(napi_async PRIVATE Threads::Threads)

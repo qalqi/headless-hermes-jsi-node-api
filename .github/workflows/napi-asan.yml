@@ -1,0 +1,59 @@
+name: napi-asan
+
+# ASan/LSan prototype for napi-host + the C Node-API addons (item 1 of the
+# v1.0 brief). Hermes is built as-is (the pinned archive, whole-archived in,
+# NOT re-instrumented); only the host and the C addons get ASan. The leak gate
+# fails only when a leak is attributed to this project's source, so whole-archived
+# Hermes background does not block the run. Linux-only: LSan ships with the ASan
+# runtime here; macOS has no LSan, and the Valgrind cross-check is a Linux tool.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  asan:
+    runs-on: ubuntu-latest
+    env:
+      HERMES_SRC_DIR: ${{ github.workspace }}/.hermes/src
+      HERMES_BUILD_DIR: ${{ github.workspace }}/.hermes/build
+      DEMOS_BUILD_DIR: ${{ github.workspace }}/build
+      ASAN_OPTIONS: detect_leaks=1:detect_stack_use_after_return=1:abort_on_error=0
+      LSAN_OPTIONS: exitcode=0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ninja-build valgrind
+          cmake --version
+
+      - name: Cache the Hermes build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .hermes
+          key: hermes-asan-${{ runner.os }}-${{ hashFiles('HERMES_COMMIT', 'scripts/build-hermes.sh') }}
+
+      - name: Build Hermes as-is (Release, not re-instrumented)
+        run: scripts/build-hermes.sh
+
+      - name: Build the host + C addons with ASan/LSan
+        run: |
+          cmake -S . -B "$DEMOS_BUILD_DIR" -G Ninja \
+            -DHERMES_SRC_DIR="$HERMES_SRC_DIR" \
+            -DHERMES_BUILD_DIR="$HERMES_BUILD_DIR" \
+            -DHH_ENABLE_ASAN=ON
+          cmake --build "$DEMOS_BUILD_DIR" --target napi-host napi_hello napi_async
+
+      - name: ASan/LSan leak gate (host + async addon stress)
+        run: scripts/asan-check.sh \
+          "$DEMOS_BUILD_DIR/napi-host/napi-host" \
+          napi-addons/async/stress.js \
+          "$DEMOS_BUILD_DIR/napi-addons/async/async_addon.node"
+
+      - name: Valgrind cross-check (reduced load, second opinion)
+        continue-on-error: true
+        run: scripts/valgrind-check.sh \
+          "$DEMOS_BUILD_DIR/napi-host/napi-host" \
+          napi-addons/async/stress.js \
+          "$DEMOS_BUILD_DIR/napi-addons/async/async_addon.node" -- 2 16
