@@ -1,18 +1,19 @@
 name: napi-asan
 
-# ASan/LSan prototype for napi-host + the C Node-API addons (item 1 of the v1.0 brief).
+# Leak check for napi-host + the C Node-API addons (item 1 of the v1.0 brief).
 #
 # Hermes is built as-is (the pinned archive, whole-archived in, NOT re-instrumented);
-# only the host and the C addons are instrumented. Two build trees:
-#   - build/       a normal build, run under Valgrind: the authoritative, BLOCKING gate.
-#   - build-asan/  an ASan/LSan build, run as a non-BLOCKING diagnostic: it proves
-#                  -fsanitize=address links over the whole-archived Hermes, and
-#                  reports the launch/leak outcome (ASan+whole-archive is finicky,
-#                  so it must not block while Valgrind is authoritative).
-# The leak gate fails only on this project's own source (napi-host.cpp, the addons);
-# whole-archived-Hermes background is out of scope ("leaks in the host and addons,
-# not inside Hermes' GC heap"). Linux-only: LSan ships with the ASan runtime; macOS
-# has no LSan and Valgrind is a Linux tool.
+# only the host and the C addons are instrumented, so the leak check is scoped to the
+# host's and the addons' own allocations, not to Hermes' GC heap. Two build trees:
+#   - build/       a normal build, run under Valgrind on the napi-async demo: the
+#                  authoritative gate (works without the ASan runtime loading).
+#   - build-asan/  an ASan/LSan build, run on the multi-threaded stress demo: it
+#                  proves -fsanitize=address links and runs over the whole-archived
+#                  Hermes, and leaks the host/addon under load.
+# Both gates are BLOCKING. A gate fails only when an error/leak is attributed to this
+# project's source (napi-host.cpp, napi-addons/async/async.c, napi-addons/hello/hello.c);
+# whole-archived-Hermes background is out of scope. Linux-only: LSan ships with the ASan
+# runtime and Valgrind is a Linux tool; macOS is not in regular CI (release tags only).
 on:
   pull_request:
   push:
@@ -57,7 +58,7 @@ jobs:
             napi-addons/async/demo.js \
             build/napi-addons/async/async_addon.node
 
-      - name: Build the host + C addons with ASan/LSan (diagnostic tree)
+      - name: Build the host + C addons with ASan/LSan
         run: |
           cmake -S . -B build-asan -G Ninja \
             -DHERMES_SRC_DIR="$HERMES_SRC_DIR" \
@@ -65,11 +66,10 @@ jobs:
             -DHH_ENABLE_ASAN=ON
           cmake --build build-asan --target napi-host napi_hello napi_async
 
-      - name: ASan/LSan diagnostic (non-blocking; reports the ASan-vs-whole-archive outcome)
-        continue-on-error: true
+      - name: ASan/LSan leak gate under load (blocking)
         run: |
           DEMOS_BUILD_DIR="$GITHUB_WORKSPACE/build-asan" \
           scripts/asan-check.sh \
             build-asan/napi-host/napi-host \
-            napi-addons/async/demo.js \
+            napi-addons/async/stress.js \
             build-asan/napi-addons/async/async_addon.node

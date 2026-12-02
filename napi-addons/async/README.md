@@ -11,23 +11,30 @@ A C Node-API addon demonstrating asynchronous worker execution (`napi_create_asy
 ## Leak checking (ASan / Valgrind)
 
 The `napi-asan` CI job exercises this addon's async paths under memory checks,
-on the pinned Hermes **as-is** (whole-archived, not re-instrumented):
+on the pinned Hermes **as-is** (whole-archived, not re-instrumented). Two
+build trees run in the same job:
 
-- **Valgrind (authoritative, blocking).** A normal build of `napi-host` + this
-  addon runs `demo.js` under `valgrind memcheck`
-  (`scripts/valgrind-check.sh`). It fails on any Valgrind error; the whole-archived
-  Hermes background allocations are reported but out of scope.
-- **ASan/LSan (diagnostic, non-blocking).** A second build with
+- **Valgrind (`napi-async` demo, blocking).** A normal build of `napi-host` +
+  this addon runs `demo.js` under `valgrind memcheck`
+  (`scripts/valgrind-check.sh`). It fails on any Valgrind error; whole-archived
+  Hermes background allocations are out of scope.
+- **ASan/LSan (`stress.js`, blocking).** A second build with
   `-DHH_ENABLE_ASAN=ON` instruments `napi-host` and the C addons with
-  AddressSanitizer/LeakSanitizer (the pinned Hermes stays as-is, so the check is
-  scoped to the host's and the addons' own allocations, not Hermes' GC heap).
-  `scripts/asan-check.sh` runs `demo.js` under it and fails only if a leak points
-  at `napi-host.cpp` or an addon's source. ASan is kept non-blocking because an
-  ASan-instrumented binary over a whole-archived, uninstrumented Hermes does not
-  always launch on every runner; the step records the outcome and the Valgrind
-  gate stays authoritative.
+  AddressSanitizer/LeakSanitizer (the pinned Hermes stays as-is, so the check
+  is scoped to the host's and the addons' own allocations, not Hermes' GC heap).
+  `scripts/asan-check.sh` runs the multi-threaded `stress.js` under it and
+  fails only if a leak or ASan error points at `napi-host.cpp` or an addon's
+  source. If the binary fails to launch (a 127 from the loader), the script
+  prints `ldd`, `LD_DEBUG=libs` and a `libasan` probe so the missing library
+  is identifiable without a second run.
 
-`-DHH_ENABLE_ASAN` defaults to **OFF**; it only affects these two targets and the
-gate scripts. A deterministic multi-threaded stress example and the full
-Node-API lifecycle suite (external buffers, finalizers, cleanup hooks, event-loop
-liveness) are a follow-up, verified in CI before they join `test.sh`.
+`stress.js` is portable: it resolves the addon via `globalThis.async_addon`
+(the host preloads it) or `require('./async_addon.node')` (Node), and prints
+via `print` or `console.log`. Output is deterministic and has been verified
+identical on Node and the host (`expected/napi-async-stress.txt`), so `test.sh`
+diffs it on every regular build.
+
+`-DHH_ENABLE_ASAN` defaults to **OFF**; it only affects `napi-host`,
+`napi_hello` and `napi_async` and the gate scripts. The full Node-API lifecycle
+suite (external buffers, finalizers, cleanup hooks, event-loop liveness) is a
+follow-up PR, each example verified in CI before joining `test.sh`.
