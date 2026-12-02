@@ -18,13 +18,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        include:
+          - os: ubuntu-latest
+          - os: macos-latest
+            # A scheduled run must not fail just because no macOS runner was
+            # free ("job was not acquired"): tolerate the queue timeout on the
+            # macOS entry. pull_request / push / workflow_dispatch still
+            # require macOS.
+            continue-on-error: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_call' }}
     runs-on: ${{ matrix.os }}
     env:
       HERMES_SRC_DIR: ${{ github.workspace }}/.hermes/src
       HERMES_BUILD_DIR: ${{ github.workspace }}/.hermes/build
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Tools
         run: |
@@ -36,7 +43,7 @@ jobs:
         run: echo "${{ inputs.hermes_commit }}" > HERMES_COMMIT
 
       - name: Cache the Hermes build
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .hermes
           key: hermes-${{ runner.os }}-${{ hashFiles('HERMES_COMMIT', 'scripts/build-hermes.sh') }}
@@ -48,7 +55,7 @@ jobs:
         run: find "$HERMES_BUILD_DIR" \( -name '*.a' -o -name '*.so' -o -name '*.dylib' \) -not -path '*/CMakeFiles/*' | sort | head -n 100
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
 
       - name: Build the demos
         run: scripts/build.sh
