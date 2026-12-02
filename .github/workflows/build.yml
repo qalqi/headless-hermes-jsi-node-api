@@ -21,11 +21,14 @@ jobs:
         include:
           - os: ubuntu-latest
           - os: macos-latest
-            # A scheduled run must not fail just because no macOS runner was
-            # free ("job was not acquired"): tolerate the queue timeout on the
-            # macOS entry. pull_request / push / workflow_dispatch still
-            # require macOS.
-            continue-on-error: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_call' }}
+            # build.yml's own weekly schedule must not fail just because no
+            # macOS runner was free ("job was not acquired"). Tolerate the
+            # macOS leg only on that path. In a called workflow
+            # github.event_name is the caller's event, so this expression is
+            # false for the hermes-update bump test (which sets
+            # hermes_commit) and therefore still requires macOS; it is false
+            # for push / pull_request / workflow_dispatch too.
+            continue-on-error: ${{ github.event_name == 'schedule' && inputs.hermes_commit == '' }}
     runs-on: ${{ matrix.os }}
     env:
       HERMES_SRC_DIR: ${{ github.workspace }}/.hermes/src
