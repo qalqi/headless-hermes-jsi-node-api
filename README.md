@@ -118,11 +118,30 @@ Hermes outside React Native.
 Releases carry this repository's own version (`0.1.2`, `0.2.0`, …), not Hermes' version: the scripts, examples and
 packaging change between releases even when Hermes doesn't. Each release names the exact Hermes it was built from:
 
-| Release | Hermes (`static_h`) |
-|---|---|
-| 0.2.1 | [`64d47e22`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd) (2026-11-30) |
-| 0.2.0 | [`d41288df`](https://github.com/facebook/hermes/commit/d41288df5432666c832abc2b2d8d53a14c1ec3de) (2026-11-26) |
-| 0.1.2 | [`d41288df`](https://github.com/facebook/hermes/commit/d41288df5432666c832abc2b2d8d53a14c1ec3de) (2026-11-26) |
+| Release | Hermes (`static_h`) | HBC bytecode |
+|---|---|---|
+| 0.2.1 | [`64d47e22`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd) (2026-11-30) | 100 |
+| 0.2.0 | [`d41288df`](https://github.com/facebook/hermes/commit/d41288df5432666c832abc2b2d8d53a14c1ec3de) (2026-11-26) | 100 |
+| 0.1.2 | [`d41288df`](https://github.com/facebook/hermes/commit/d41288df5432666c832abc2b2d8d53a14c1ec3de) (2026-11-26) | 100 |
+
+#### React Native and Expo
+
+A React Native app's precompiled bytecode (`.hbc`) runs only on a Hermes with the same bytecode version; its
+JavaScript runs on any. These are the Hermes versions React Native and Expo ship (each React Native release's
+`hermes-compiler` dependency, each Expo SDK's React Native from its `bundledNativeModules.json`, and the bytecode
+version in Hermes' `BytecodeVersion.h` at that release's tag):
+
+| React Native | Expo SDK | Its Hermes (`hermes-compiler`) | HBC bytecode |
+|---|---|---|---|
+| 0.83 | 55 | 0.14.1 | 96 |
+| 0.84 | | 250829098.0.7 – 0.9 | 98 |
+| 0.85 | 56 | 250829098.0.10 | 98 |
+| 0.86, 0.87 | 57 (0.86) | 250829098.0.16 – 0.17 | 98 |
+| 0.88 | 58 | 260318099.0.4 – 0.5 | 99 |
+| 0.89 (RC) | | 260318099.0.9 | 99 |
+
+Hermes' `static_h` branch is ahead of all of them (bytecode 100), so test an app's JavaScript here, not its `.hbc`
+files. `npx headless-hermes doctor` checks a project.
 
 The same commit is in [`HERMES_COMMIT`](HERMES_COMMIT) at the release's tag, in `BUILD-INFO.txt` inside every archive,
 and in the `hermes.commit` field of the npm package's `package.json`. Release tags here are `hermes-<version>`
