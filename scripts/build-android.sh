@@ -23,7 +23,8 @@ toolchain=(-DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" -DA
 echo "Cross-building Hermes for android-arm64 (API $api) in $abuild"
 cmake -S "$src" -B "$abuild" -G Ninja "${toolchain[@]}" \
   -DIMPORT_HOST_COMPILERS="$host/ImportHostCompilers.cmake" \
-  -DHERMES_ENABLE_NAPI=ON -DHERMES_ENABLE_TEST_SUITE=OFF -DHERMES_BUILD_APPLE_FRAMEWORK=OFF
+  -DHERMES_ENABLE_NAPI=ON -DHERMES_ENABLE_TEST_SUITE=OFF -DHERMES_BUILD_APPLE_FRAMEWORK=OFF \
+  -DHERMES_UNICODE_LITE=ON  # Hermes' own Unicode tables: the Android (Java) backend needs fbjni and a JVM
 cmake --build "$abuild"
 
 echo "Cross-building the hosts and the C addon examples in $demos"
