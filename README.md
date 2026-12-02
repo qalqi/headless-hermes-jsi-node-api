@@ -130,7 +130,9 @@ and in the `hermes.commit` field of the npm package's `package.json`. Release ta
 ## Contributing
 
 Issues and pull requests are welcome: new examples, fixes, Windows support, other Hermes versions. Every pull request
-runs the full build and every example's output check on Linux and macOS.
+and the weekly scheduled build run the full build and every example's output check on **Linux**. macOS is built and
+tested on **release tags only** (`hermes-*`), since the GitHub macOS runner queue can stall day-to-day development;
+to run it on every PR, set the `if:` on the macOS matrix entry in `build.yml` to `true`.
 
 ## License
 
