@@ -1,7 +1,8 @@
 name: hermes-update
 
 # Weekly: when Hermes' static_h branch has moved past HERMES_COMMIT, build the new commit and run every example on
-# Linux and macOS (build.yml); only if that passes, open a pull request that bumps HERMES_COMMIT. Releases stay manual.
+# Linux (build.yml; macOS is only built/tested on release tags); only if that passes, open a pull request that bumps
+# HERMES_COMMIT. Releases stay manual.
 on:
   schedule:
     - cron: "0 4 * * 1" # Mondays, before the weekly build
@@ -66,5 +67,5 @@ jobs:
             --title "Hermes: static_h ${COMMIT:0:12}" \
             --body "Hermes \`static_h\` moved: [${PINNED:0:12}...${COMMIT:0:12}](https://github.com/facebook/hermes/compare/$PINNED...$COMMIT).
 
-          Built and every example passed on Linux and macOS in [this run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
+          Built and every example passed on Linux in [this run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
           After merging, a release adds a row to the README's Versions table."
