@@ -1,6 +1,7 @@
 #include "hermes/napi/node_api.h"
 
 #include <pthread.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -197,10 +198,17 @@ static napi_value releaseLoop(napi_env env, napi_callback_info info) {
 }
 
 // ---- finalizer -------------------------------------------------------------
+// Counts how many objects were actually finalized. A demo drops its references
+// and forces GC, then reads finalizedCount() — so the row records whether this
+// runtime really runs finalizers (Node runs them after --expose-gc; whether the
+// host does is a genuine conformance data point, not an assertion).
+static volatile int g_finalized = 0;
+
 static void mark_finalized(napi_env env, void *data, void *hint) {
   (void)env;
   (void)data;
   (void)hint;
+  ++g_finalized;
 }
 
 static napi_value attachFinalizer(napi_env env, napi_callback_info info) {
@@ -217,9 +225,22 @@ static napi_value attachFinalizer(napi_env env, napi_callback_info info) {
   return r;
 }
 
+static napi_value finalizedCount(napi_env env, napi_callback_info info) {
+  (void)env;
+  (void)info;
+  napi_value r;
+  napi_create_int32(env, g_finalized, &r);
+  return r;
+}
+
 // ---- env cleanup hook ------------------------------------------------------
+// Prints (in C, not JS — the env is already tearing down) so a demo's expected
+// output proves the hook ran, on whichever runtime runs it. If the host never
+// runs it, that line is absent and the table records that gap.
 static void cleanup_run(void *arg) {
   (void)arg;
+  fprintf(stdout, "cleanup hook ran\n");
+  fflush(stdout);
 }
 
 static napi_value hook(napi_env env, napi_callback_info info) {
@@ -251,6 +272,9 @@ NAPI_MODULE_INIT() {
 
   napi_create_function(env, "attachFinalizer", NAPI_AUTO_LENGTH, attachFinalizer, NULL, &fn);
   napi_set_named_property(env, exports, "attachFinalizer", fn);
+
+  napi_create_function(env, "finalizedCount", NAPI_AUTO_LENGTH, finalizedCount, NULL, &fn);
+  napi_set_named_property(env, exports, "finalizedCount", fn);
 
   napi_create_function(env, "hook", NAPI_AUTO_LENGTH, hook, NULL, &fn);
   napi_set_named_property(env, exports, "hook", fn);
