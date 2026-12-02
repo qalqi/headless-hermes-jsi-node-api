@@ -13,21 +13,14 @@ on:
   schedule:
     - cron: "0 6 * * 1" # weekly: the pinned Hermes still builds and every demo still passes
 
+# Regular CI (push, pull_request, workflow_dispatch, schedule and the hermes-update
+# bump's workflow_call) builds and tests on Linux only, because the GitHub macOS runner
+# queue can stall day-to-day development. macOS is gated to hermes-* release tags: to
+# run it on every PR again, set the demos-macos `if:` below to `true`. release.yml
+# (unchanged) still builds and tests macOS on every hermes-* tag before publishing.
 jobs:
-  demos:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-          - os: macos-latest
-    # macOS only on hermes-* release tags; regular CI (push, pull_request,
-    # workflow_dispatch, schedule and the hermes-update bump's workflow_call)
-    # is Linux-only, since the GitHub macOS queue stalls the sprint. To run
-    # macOS everywhere again, set this to `true` (or drop the expression).
-    # release.yml still builds and tests macOS on every hermes-* tag.
-    if: ${{ matrix.os != 'macos-latest' || startsWith(github.ref, 'refs/tags/hermes-') }}
-    runs-on: ${{ matrix.os }}
+  demo-linux:
+    runs-on: ubuntu-latest
     env:
       HERMES_SRC_DIR: ${{ github.workspace }}/.hermes/src
       HERMES_BUILD_DIR: ${{ github.workspace }}/.hermes/build
@@ -36,7 +29,7 @@ jobs:
 
       - name: Tools
         run: |
-          if [ "$RUNNER_OS" = "Linux" ]; then sudo apt-get update -q && sudo apt-get install -y -q ninja-build; else brew install ninja; fi
+          sudo apt-get update -q && sudo apt-get install -y -q ninja-build
           cmake --version
 
       - name: Use the Hermes commit given by the caller
@@ -53,7 +46,47 @@ jobs:
         run: scripts/build-hermes.sh
 
       - name: List Hermes libraries
-        run: find "$HERMES_BUILD_DIR" \( -name '*.a' -o -name '*.so' -o -name '*.dylib' \) -not -path '*/CMakeFiles/*' | sort | head -n 100
+        run: find "$HERMES_BUILD_DIR" \( -name '*.a' -o -name '*.so' \) -not -path '*/CMakeFiles/*' | sort | head -n 100
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      - name: Build the demos
+        run: scripts/build.sh
+
+      - name: Run the demos and check their output
+        run: scripts/test.sh
+
+  demo-macos:
+    # macOS only on hermes-* release tags (one line to run it everywhere: set this to `true`).
+    if: startsWith(github.ref, 'refs/tags/hermes-')
+    runs-on: macos-latest
+    env:
+      HERMES_SRC_DIR: ${{ github.workspace }}/.hermes/src
+      HERMES_BUILD_DIR: ${{ github.workspace }}/.hermes/build
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Tools
+        run: |
+          brew install ninja
+          cmake --version
+
+      - name: Use the Hermes commit given by the caller
+        if: inputs.hermes_commit != ''
+        run: echo "${{ inputs.hermes_commit }}" > HERMES_COMMIT
+
+      - name: Cache the Hermes build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .hermes
+          key: hermes-${{ runner.os }}-${{ hashFiles('HERMES_COMMIT', 'scripts/build-hermes.sh') }}
+
+      - name: Build Hermes (pinned in HERMES_COMMIT)
+        run: scripts/build-hermes.sh
+
+      - name: List Hermes libraries
+        run: find "$HERMES_BUILD_DIR" \( -name '*.a' -o -name '*.dylib' \) -not -path '*/CMakeFiles/*' | sort | head -n 100
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
