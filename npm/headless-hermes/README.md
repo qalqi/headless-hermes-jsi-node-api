@@ -1,5 +1,7 @@
 # @qalqi/headless-hermes
 
+![headless-hermes-jsi-node-api: the Hermes JavaScript engine, headless, with JSI and Node-API](https://raw.githubusercontent.com/qalqi/headless-hermes-jsi-node-api/main/docs/banner.png)
+
 **Hermes, without the app.** The JavaScript engine behind React Native, as a plain command and a C++ library: no
 Metro, no simulator, no device. One `npm i`, and Hermes runs on your laptop and in CI.
 

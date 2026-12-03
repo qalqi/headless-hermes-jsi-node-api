@@ -1,5 +1,7 @@
 # headless-hermes-jsi-node-api
 
+![headless-hermes-jsi-node-api: the Hermes JavaScript engine, headless, with JSI and Node-API](docs/banner.png)
+
 [![build](https://github.com/qalqi/headless-hermes-jsi-node-api/actions/workflows/build.yml/badge.svg)](https://github.com/qalqi/headless-hermes-jsi-node-api/actions/workflows/build.yml)
 [![npm](https://img.shields.io/npm/v/@qalqi/headless-hermes)](https://www.npmjs.com/package/@qalqi/headless-hermes)
 
@@ -110,6 +112,34 @@ Linux x64, Linux arm64 and macOS arm64
 (`libhermesvm`), the static libraries a Node-API host links, the `hermes-jsi-run` and `napi-host` hosts, the
 `hermes` and `hermesc` tools, Hermes' license and the exact commit, with a SHA-256 checksum. Releases are published
 under [Releases](https://github.com/qalqi/headless-hermes-jsi-node-api/releases).
+
+### Android arm64
+
+The [android workflow](.github/workflows/android.yml) cross-builds Hermes and both hosts for Android arm64 with the
+pinned NDK (`scripts/build-android.sh`) and uploads them as the `android-arm64` artifact of the run: the same
+examples, with their expected output and a `run-examples.sh` that checks them on the phone. It is a CI artifact, not
+yet a release or an npm package. On a phone over `adb`:
+
+```bash
+adb push android-arm64-hermes-64d47e223980 /data/local/tmp/hh
+```
+
+```bash
+adb shell sh /data/local/tmp/hh/run-examples.sh
+```
+
+On a Xiaomi 2109119DI (Android 14, aarch64), with the artifact of the run that built `64d47e22`:
+
+```
+ok    napi-hello
+ok    napi-async
+ok    napi-async-stress
+ok    napi-lifecycle
+ok    napi-liveness
+ok    napi-finalizer
+ok    napi-lifecycle-stress
+ok    jsi-run
+```
 
 ### npm
 
