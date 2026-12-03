@@ -99,6 +99,7 @@ jobs:
             out/rn-node-api/run/rn-node-api-compat.json
             out/rn-node-api/run/rn-node-api-compat.md
             out/rn-node-api/run/work/*/*.out
+            out/rn-node-api/run/work/*/build.log
             build/repro/tsfn-teardown/*.log
 
   demo-macos:

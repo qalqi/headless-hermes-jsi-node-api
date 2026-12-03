@@ -145,9 +145,13 @@ def build(src_dir, work, inc, naa):
     if cpp:
         cmd = ["c++", "-std=c++17", "-fexceptions", *flags, *sources, "-o", out]
     else:
-        cmd = ["cc", *flags, *sources, "-o", out]
+        # Some examples pass finalizers written for the older napi_finalize signature (napi_env, not
+        # node_api_basic_env). GCC 14 made that mismatch an error; it stays the warning it was before, as when the
+        # examples were written. It doesn't change the code.
+        cmd = ["cc", "-Wno-error=incompatible-pointer-types", *flags, *sources, "-o", out]
     r = subprocess.run(cmd, capture_output=True, text=True)
-    return r.returncode == 0, (r.stderr or "")[-2000:], t["target_name"]
+    open(os.path.join(work, "build.log"), "w").write(" ".join(cmd) + "\n" + (r.stderr or ""))
+    return r.returncode == 0, r.stderr or "", t["target_name"]
 
 
 def shims(work, target):
@@ -202,7 +206,8 @@ def main():
         row = {"name": name, "in_rn_list": kind == "rn-test" or name in RN_LIST, "built": ok,
                "known": dict(known, engineCommit=args.hermes_commit[:12] or None) if known else None}
         if not ok:
-            row.update(node=None, napi_host=None, same=None, log=log.strip().splitlines()[-3:])
+            errors = [l for l in log.splitlines() if "error:" in l] or log.strip().splitlines()[-1:]
+            row.update(node=None, napi_host=None, same=None, log=errors[:2])
             rows.append(row)
             continue
         shims(work, target)
@@ -230,7 +235,10 @@ def main():
     same = sum(1 for r in rows if r["same"])
     unexplained = [r for r in rows if r["status"] == "fail"]
     resolved = [r for r in rows if r["status"] == "resolved"]
+    cc = subprocess.run(["cc", "--version"], capture_output=True, text=True).stdout.splitlines()[:1]
+    node_v = subprocess.run([args.node, "--version"], capture_output=True, text=True).stdout.strip()
     md = ["# react-native-node-api's addon tests on napi-host", "",
+          f"Built with {cc[0] if cc else 'cc'}; Node {node_v}.", "",
           f"{same} of {len(rows)} run with the same output and exit code on napi-host as on Node; "
           f"{sum(r['status'] == 'known-issue' for r in rows)} are known issues (below); {len(unexplained)} fail; "
           f"{len(resolved)} known issues no longer happen. Sources: nodejs/node-addon-examples and callstackincubator/react-native-node-api at the commits in "
@@ -254,7 +262,7 @@ def main():
         md += ["", "Known issues that no longer happen (take them out of KNOWN in scripts/compat-rn-node-api.py):", ""]
         md += [f"- `{r['known']['id']}` on `{r['name']}`" for r in resolved]
     if unexplained:
-        md += ["", "New differences (see work/<test>/node.out and napi-host.out):", ""]
+        md += ["", "New differences (see work/<test>/build.log, node.out and napi-host.out):", ""]
         md += [f"- `{r['name']}`" + (f": {' '.join(r['log'])}" if r.get("log") else "") for r in unexplained]
     open(os.path.join(out, "rn-node-api-compat.md"), "w").write("\n".join(md) + "\n")
     json.dump(rows, open(os.path.join(out, "rn-node-api-compat.json"), "w"), indent=1)
