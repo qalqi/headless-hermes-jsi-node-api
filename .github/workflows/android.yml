@@ -30,6 +30,9 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y -q ninja-build
           yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
           echo "ANDROID_NDK=$ANDROID_SDK_ROOT/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          # The NDK is unpacked anew on every run, so its headers would look newer than the cached objects and ninja
+          # would rebuild all of Hermes. One fixed, old timestamp keeps the restored build up to date.
+          find "$ANDROID_SDK_ROOT/ndk/$NDK_VERSION" -exec touch -h -d 2000-01-01T00:00:00Z {} +
 
       # The host Hermes is the same build build.yml makes and caches (same path and key): restore it, read-only.
       - name: Restore the host Hermes build (build.yml's cache)
