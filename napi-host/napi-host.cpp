@@ -936,6 +936,24 @@ int main(int argc, char **argv) {
     report().error(RunError::Host, "Error: the event loop stopped");
   }
 
+  // process.exitCode, as in Node: the exit code of a run that ended without an error.
+  if (!report().failed()) {
+    int scriptExitCode = 0;
+    napi_handle_scope scope = nullptr;
+    napi_value global = nullptr, process = nullptr, code = nullptr;
+    napi_valuetype type = napi_undefined;
+    if (napi_open_handle_scope(env, &scope) == napi_ok) {
+      if (napi_get_global(env, &global) == napi_ok &&
+          napi_get_named_property(env, global, "process", &process) == napi_ok &&
+          napi_get_named_property(env, process, "exitCode", &code) == napi_ok &&
+          napi_typeof(env, code, &type) == napi_ok && type == napi_number) {
+        napi_get_value_int32(env, code, &scriptExitCode);
+        report().setScriptExitCode(scriptExitCode);
+      }
+      napi_close_handle_scope(env, scope);
+    }
+  }
+
   loop.clearTimers(env);
   loop.shutdownWorkers();
   env = nullptr;

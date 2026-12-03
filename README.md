@@ -3,15 +3,42 @@
 [![build](https://github.com/qalqi/headless-hermes-jsi-node-api/actions/workflows/build.yml/badge.svg)](https://github.com/qalqi/headless-hermes-jsi-node-api/actions/workflows/build.yml)
 [![npm](https://img.shields.io/npm/v/@qalqi/headless-hermes)](https://www.npmjs.com/package/@qalqi/headless-hermes)
 
-Run the [Hermes](https://github.com/facebook/hermes) JavaScript engine headless: no React Native, no app, no device.
-Each example embeds Hermes in a small native program, through **JSI** (the C++ API React Native uses) or through
-Hermes' **Node-API** (the ABI-stable C API Node.js addons are written against). Use them to learn how Hermes is
-embedded, to test native modules on a desktop or in CI in seconds, or as a starting point for your own host.
+**Test your native module on Hermes without waiting for a simulator.** Build your JSI library or Node-API addon,
+and run it on the real [Hermes](https://github.com/facebook/hermes) engine, locally or in CI, in seconds: no React
+Native app, no Metro, no device. The same check that takes an app build and a simulator boot runs here as one
+command, on every commit.
+
+Two ready-made hosts do it: `hermes-jsi-run` loads a **JSI** library (the C++ API React Native modules use), and
+`napi-host` loads a **Node-API** addon, unmodified, and prints the same output it prints on Node.
+
+**Take your native library from React Native to the whole npm ecosystem.** A JSI module runs in React Native only.
+The same code behind Node-API, the ABI-stable C API that Node.js addons are written against, is one binary per
+platform for React Native (on Hermes, through
+[react-native-node-api](https://github.com/callstackincubator/react-native-node-api)), Node, Electron, and Bun and
+Deno, which implement Node-API too. ABI-stable means future-ready: an addon built against Node-API keeps loading on
+later Node and Hermes releases without a rebuild. `napi-host` is where you prove it: the same `.node` file, the same
+output, on Hermes and on Node.
+
+The examples around the hosts show, step by step, how Hermes is embedded, and are a starting point for your own host.
 
 Every example is an independent CMake project you can copy out and adapt; they also build and test together.
 
 New to JSI? The [unofficial JSI docs](https://incubator.callstack.com/unofficial-jsi-docs/index.html) (Callstack
 Incubator) explain the API these examples use: runtimes, values, host functions and host objects.
+
+## Tested with react-native-node-api's suite
+
+[react-native-node-api](https://github.com/callstackincubator/react-native-node-api) (Callstack Incubator) brings Node-API addons to React Native apps on iOS and Android, on Hermes' Node-API, and
+tests them inside an app on a simulator or device. This repository runs that suite headless on every commit: each
+addon (react-native-node-api's selection of nodejs/node-addon-examples and its own four tests) is built for the
+machine, and the same `.node` file runs on `napi-host` and on Node.
+
+**20 of 24 behave exactly as on Node; the other 4 are known, with a reason and a repro each**: two need libuv,
+`buffers` checks React Native's `Uint8Array` behaviour (which `napi-host` shares and Node doesn't), and one is a
+Hermes bug these runs found and reported upstream:
+[meta/hermes#2364](https://github.com/meta/hermes/issues/2364) (repro in [`repro/tsfn-teardown`](repro/tsfn-teardown)).
+A known issue that stops happening fails CI, so the list stays true. Run it yourself:
+[`scripts/compat-rn-node-api.sh`](scripts/compat-rn-node-api.sh).
 
 ## Quick start
 
@@ -126,6 +153,7 @@ packaging change between releases even when Hermes doesn't. Each release names t
 
 | Release | Hermes (`static_h`) | HBC bytecode |
 |---|---|---|
+| 0.3.0 | [`64d47e22`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd) (2026-11-30) | 100 |
 | 0.2.1 | [`64d47e22`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd) (2026-11-30) | 100 |
 | 0.2.0 | [`d41288df`](https://github.com/facebook/hermes/commit/d41288df5432666c832abc2b2d8d53a14c1ec3de) (2026-11-26) | 100 |
 | 0.1.2 | [`d41288df`](https://github.com/facebook/hermes/commit/d41288df5432666c832abc2b2d8d53a14c1ec3de) (2026-11-26) | 100 |

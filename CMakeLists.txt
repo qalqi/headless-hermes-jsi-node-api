@@ -22,6 +22,7 @@ add_subdirectory(napi-addons/hello)
 add_subdirectory(napi-addons/async)
 add_subdirectory(napi-addons/lifecycle)
 add_subdirectory(compare)
+add_subdirectory(repro/tsfn-teardown)
 
 # A target to build all demos
 add_custom_target(demos
