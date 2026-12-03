@@ -78,6 +78,45 @@ info  node-api      no installed package declares Node-API versions (binary.napi
 
 `--json` prints the same checks as JSON. The exit code is 1 when a check fails; warnings don't fail it.
 
+## Let a coding agent verify it, and CI replay it
+
+`init` adds the headless-hermes MCP server, two skills (verify, port), an `AGENTS.md` and a CI workflow to a project.
+It never overwrites a file that exists.
+
+```console
+$ cd my-addon && npx headless-hermes init
+init: wrote 6 file(s) under /path/to/my-addon
+  + .claude/skills/headless-hermes-port/SKILL.md
+  + .claude/skills/headless-hermes-verify/SKILL.md
+  + .github/workflows/headless-hermes-verify.yml
+  + AGENTS.md
+  + .mcp.json
+  + .headless/verify.json
+
+Ask your agent: "verify my native module on Hermes", or "port my JSI module to Node-API".
+Then run it in CI with:  npx napi-host --verify .headless/verify.json
+```
+
+The agent runs the addon on `napi-host` through the MCP server and records each test, with its golden output, in
+`.headless/verify.json`. CI replays the file with no AI: each test runs on `napi-host` and its output must match.
+
+```json
+{
+  "engine": { "hermesCommit": "64d47e223980", "bytecode": 100 },
+  "tests": [
+    { "script": "test/hello.js", "addon": "build/hello.node", "expected": "test/golden/hello.txt" }
+  ]
+}
+```
+
+```console
+$ npx napi-host --verify .headless/verify.json
+ok  engine  manifest wants hermes 64d47e223980; the build is 64d47e223980
+ok  test/hello.js
+```
+
+Until tests are recorded, `--verify` passes with `no tests yet`. The MCP server alone: `npx headless-hermes mcp`.
+
 ## Compile to bytecode
 
 `hermesc` ships too. Precompile once, start instantly:
@@ -179,6 +218,27 @@ and Valgrind.
 - which tested examples call it;
 - known differences: external strings are always copied, and `napi_adjust_external_memory` only keeps a count.
 
+### react-native-node-api's tests, headless, on every commit
+
+[react-native-node-api](https://github.com/callstackincubator/react-native-node-api) (Callstack Incubator) brings Node-API addons to React Native apps on iOS and Android, on Hermes' Node-API. Its
+test suite (the nodejs/node-addon-examples it selected, plus four tests of its own) runs inside a React Native app on
+a simulator or device. CI here runs the same suite with no app at all: it builds every addon for the machine, runs
+the same `.node` file on `napi-host` and on Node, and compares output and exit code.
+
+- **20 of 24 behave exactly as on Node.** That includes react-native-node-api's own `async` and `module-register`
+  tests, and its `threadsafe-function` test except the one part a Hermes bug blocks.
+- **The other 4 are explained, each with a reason and a repro:**
+  - two examples need libuv (react-native-node-api leaves them out too);
+  - `buffers` checks React Native's buffer behaviour (a plain `Uint8Array`), which `napi-host` passes and Node doesn't;
+  - one is a **Hermes bug these runs found**: thread-safe function teardown hangs when a producer is blocked. It is
+    reproduced with Hermes alone and reported upstream as
+    [meta/hermes#2364](https://github.com/meta/hermes/issues/2364).
+- **Pinned and re-checked.** The sources are fetched at fixed commits, and the suite reruns on every Hermes upgrade.
+  A known issue that stops happening fails CI, so the list stays true.
+
+For an addon author this means an answer in seconds, on a laptop or in CI: does my addon work on Hermes' Node-API?
+No app build, no simulator. The full table is in each CI run's summary.
+
 ## What you get
 
 | Platform | Package (installed for you) |
@@ -239,6 +299,27 @@ so each tarball links to the run and source that built it.
 
 Only need `hermesc` to compile bytecode for a React Native release build? Use Meta's
 [`hermes-compiler`](https://www.npmjs.com/package/hermes-compiler). This package is for running and embedding Hermes.
+
+## What's new in 0.3.0
+
+Same Hermes as 0.2.1: `static_h` [`64d47e22`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd)
+(2026-11-30), bytecode 100.
+
+- **[react-native-node-api](https://github.com/callstackincubator/react-native-node-api)'s addon tests run in CI** on `napi-host` and on Node, with the same `.node` files: its
+  node-addon-examples list and its own four tests. 20 of 24 match Node; the 4 others are known issues, each with a
+  category and a repro. One is a Hermes bug found this way, reported as
+  [meta/hermes#2364](https://github.com/meta/hermes/issues/2364).
+- **Agent channel.** `npx headless-hermes init` adds an MCP server (`npx headless-hermes mcp`), two skills (verify,
+  port) and a CI workflow to a project; `npx napi-host --verify .headless/verify.json` replays the recorded tests
+  against their golden output, with no AI in CI.
+- **`headless-hermes doctor`** checks this machine's build against a React Native project: the bytecode version its
+  `hermesc` writes, and the Node-API versions its addons declare.
+- **`buildInfo()`** returns the build's provenance as an object; CMake `find_package(headless_hermes)` and pkg-config
+  files come with each platform package.
+- **Exit codes and `--json`** for `napi-host` and `hermes-jsi-run`: 0 ran, 1 JavaScript error, 2 host error.
+  `process.exitCode` sets the exit code, as in Node.
+- **`setImmediate` / `clearImmediate`** in `napi-host`.
+- **The Node-API examples run on Node too**, in CI, with the same expected output.
 
 ## What's new in 0.2.1
 
