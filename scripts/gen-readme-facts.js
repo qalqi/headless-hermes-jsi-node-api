@@ -207,8 +207,10 @@ function blockRnNodeApi(f) {
   };
   const issueLink = (row) => {
     const k = row.known || {};
-    if (k.upstreamIssue) return `[${k.id || 'upstream issue'}](${k.upstreamIssue})`;
-    return k.id ? k.id : '-';
+    const cat = k.category || '-';
+    if (!k.upstreamIssue) return cat;
+    const m = /github\.com\/([^/]+\/[^/]+)\/issues\/(\d+)/.exec(k.upstreamIssue);
+    return `${cat}: [${m ? `${m[1]}#${m[2]}` : 'upstream issue'}](${k.upstreamIssue})`;
   };
   const rows = r;
   const byStatus = (s) => rows.filter((x) => x.status === s);
@@ -223,14 +225,14 @@ function blockRnNodeApi(f) {
   // Only the non-pass rows: the interesting ones, each with its upstream link.
   const interesting = rows.filter((x) => x.status && x.status !== 'pass');
   if (interesting.length) {
-    lines.push('| Example / test | Status | Known issue |');
+    lines.push('| Example / test | Status | Why |');
     lines.push('|---|---|---|');
     for (const row of interesting) lines.push(`| \`${row.name}\` | ${statusOf(row)} | ${issueLink(row)} |`);
   } else {
     lines.push('All examples and tests pass on both hosts; no known issues.');
   }
   lines.push('');
-  lines.push('Per-host stdout is in `out/rn-node-api/run/rn-node-api-compat.json` (`node_stdout`, `napi_host_stdout`).');
+  lines.push('Each run keeps its output in the CI `rn-node-api-compat` artifact: `work/<test>/node.out`, `napi-host.out` and `build.log`.');
   return lines;
 }
 
@@ -285,7 +287,7 @@ function compute(argv) {
     }
   }
   let conf = opt('--conformance') || 'out/node-api-conformance.json';
-  if (!fs.existsSync(path.join(ROOT, conf))) conf = 'npm/headless-hermes/conformance.json';
+  if (!fs.existsSync(path.resolve(ROOT, conf))) conf = 'npm/headless-hermes/conformance.json';
   const rn = opt('--rn-node-api') || 'out/rn-node-api/run/rn-node-api-compat.json';
 
   const files = (() => {
@@ -296,9 +298,9 @@ function compute(argv) {
   const f = {
     platforms: releasePlatforms(),
     hermes: hermesFacts(hermesBin),
-    conformance: conformanceFacts(path.join(ROOT, conf)),
+    conformance: conformanceFacts(path.resolve(ROOT, conf)),
     sanitizers: sanitizerFacts(),
-    'rn-node-api': rnNodeApiFacts(path.join(ROOT, rn)),
+    'rn-node-api': rnNodeApiFacts(path.resolve(ROOT, rn)),
   };
   return { f, check, files };
 }
