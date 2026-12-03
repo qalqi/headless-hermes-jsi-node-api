@@ -42,6 +42,34 @@ Hermes bug these runs found and reported upstream:
 A known issue that stops happening fails CI, so the list stays true. Run it yourself:
 [`scripts/compat-rn-node-api.sh`](scripts/compat-rn-node-api.sh).
 
+## Verified across native engines
+
+The portability claim is checked, not asserted: the same three C Node-API addons are built once and
+loaded unmodified by each native N-API engine that can run a `.node` today, in the
+[engine-matrix workflow](.github/workflows/engine-matrix.yml). Each row reports pass /
+known-difference / fail; a documented Node-API behavioral difference is a **known-difference**, not a
+failure, and a failing engine can never yield a green badge. This table and the badge below are
+regenerated from the CI aggregate (`out/engine-matrix.json`), so they stay true.
+
+<!-- facts:engines -->
+| Engine | Tests | Result | Known differences |
+|---|---|---|---|
+| `hermes` | 3 | pass | — |
+| `node` | 3 | pass | — |
+| `bun` | 3 | pass, 1 known-diff | `bun-external-arraybuffer-is-shared` |
+| `electron` | 3 | pending (3) — not run here | — |
+
+Each test set (`.headless/verify.json`) runs the *same* `.node` on every listed engine; a row that hits a documented Node-API behavioral difference is **known-difference**, not a failure. See [`docs/engine-matrix.md`](docs/engine-matrix.md) and [`engines/known-differences.json`](npm/headless-hermes/engines/known-differences.json).
+<!-- /facts:engines -->
+
+<!-- facts:badge -->
+<!-- headless-hermes engine-verification badge (generated; do not hand-edit) -->
+**Verified on hermes (`64d47e223980`) · node (`v22.20.0`) · bun (`1.1.33`)** — bun: 1 known difference(s) (electron pending — not run here)
+
+<!-- generated endpoint: `verified | verified on hermes · node · bun (bun known)` (green) -->
+A failing engine can never yield a green badge; a pending engine is disclosed, never claimed as verified.
+<!-- /facts:badge -->
+
 ## Quick start
 
 ```sh

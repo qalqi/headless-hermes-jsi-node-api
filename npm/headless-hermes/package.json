@@ -29,6 +29,7 @@
     "index.js",
     "bin/",
     "lib/",
+    "engines/",
     "mcp-server.js",
     "agent/",
     "conformance.json",

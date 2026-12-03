@@ -1,0 +1,28 @@
+{
+  "$comment": "Engine-level Node-API behavioral differences the multi-engine matrix expects, so a row that hits one is classified known-difference (not fail). An entry's `signal` is matched against the engine's actual stdout/stderr for a given test; a match reclassifies FAIL -> known-difference. `category` is the kind of difference; `repro` is the exact local command that shows it. These are documented, not blind byte-diffs.",
+  "version": 1,
+  "entries": [
+    {
+      "id": "bun-external-arraybuffer-is-shared",
+      "engine": "bun",
+      "category": "host-semantic-difference",
+      "napi_functions": ["napi_create_external_arraybuffer", "napi_get_arraybuffer_info"],
+      "signal": "SharedArrayBuffer",
+      "note": "napi_create_external_arraybuffer returns a value Bun reports as a SharedArrayBuffer, so `ab.byteLength` on it throws 'Receiver must be SharedArrayBuffer' where Node returns a plain ArrayBuffer. Node-API gives no per-engine way to ask for a shared vs. exclusive buffer; the demo asserts byteLength to stay engine-portable, which is why this surfaces only on Bun.",
+      "repro": "bun napi-addons/lifecycle/lifecycle.js (addon preloaded): line 17 `ab.byteLength` -> TypeError: Receiver must be SharedArrayBuffer. Node: same line prints the byte length and passes.",
+      "observed_on": "bun 1.1.33 / Node-API 10",
+      "upstream": null
+    },
+    {
+      "id": "bun-finalizer-gc-not-exposed",
+      "engine": "bun",
+      "category": "host-semantic-difference",
+      "napi_functions": ["napi_add_finalizer"],
+      "signal": "no gc()",
+      "note": "The finalizer demo requires globalThis.gc (Node: `--expose-gc`). Bun does not expose gc(), so that specific assertion path reports 'no gc()' on every engine that does not expose it — expected, not a regression.",
+      "repro": "any engine run without gc: prints 'finalizer: no gc(); run with --expose-gc'. Deterministic; classified known-difference, not a regression.",
+      "observed_on": "bun / node without --expose-gc",
+      "upstream": null
+    }
+  ]
+}
