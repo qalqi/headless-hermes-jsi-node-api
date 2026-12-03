@@ -3,10 +3,10 @@
 // headless-hermes MCP server (stdio JSON-RPC).
 //
 // Exposes five tools to any MCP client (Claude Code, Cursor, etc.):
-//   hermes_run        Run a JS file (or -e snippet) on the bundled hermes, return stdout/stderr/exit.
+//   hermes_run        Run a JS file (or a snippet, through a temporary file) on the bundled hermes.
 //   napi_run          Load a .node addon + run a test script on napi-host, return stdout/stderr/exit.
-//   napi_conformance  Return the shipped conformance catalog (155 functions, known differences, since-version).
-//   build_info        Return the engine's provenance: hermes commit, bytecode, napi-host version, RN-line.
+//   napi_conformance  Return the shipped conformance catalog (155 functions: since-version, exported, exercised, known differences).
+//   build_info        Return the engine's provenance: hermes commit, the bytecode version its hermesc writes, napi-host version.
 //   manifest_write    Create or update .headless/verify.json (the deterministic CI replay manifest).
 //
 // Zero external dependencies. Requires @qalqi/headless-hermes (the npm package) to be installed.
@@ -21,8 +21,9 @@
 //   node node_modules/@qalqi/headless-hermes/mcp-server.js
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
-const { spawnSync, execSync } = require('child_process');
+const { spawnSync } = require('child_process');
 
 // ---------------------------------------------------------------------------
 // Provenance + shipped data. Every helper degrades gracefully whether the server
@@ -58,18 +59,17 @@ function conformance() {
   return { functions: 0, known_differences: [], rows: [], error: 'conformance data not found' };
 }
 
-// React Native line a Hermes commit corresponds to. Update when the mapping changes.
-const RN_LINE = { '64d47e22': '0.8x', 'd41288df': '0.8x', '4ec71941': '0.8x' };
+function packageVersion() {
+  for (const p of [path.join(__dirname, 'package.json'), path.join(__dirname, '..', '..', 'npm', 'headless-hermes', 'package.json')]) {
+    try { return JSON.parse(fs.readFileSync(p, 'utf8')).version; } catch {}
+  }
+  return 'unknown';
+}
 
 function buildInfo() {
   let info = {};
   try { info = hh().buildInfo ? hh().buildInfo() : {}; } catch (e) { info = {}; }
-  let version = info.version || null;
-  if (!version) {
-    for (const p of [path.join(__dirname, 'package.json'), path.join(__dirname, '..', '..', 'npm', 'headless-hermes', 'package.json')]) {
-      try { version = JSON.parse(fs.readFileSync(p, 'utf8')).version; break; } catch {}
-    }
-  }
+  const version = info.version || packageVersion();
   const hermes = info.hermes || {};
   let commit = (hermes.commit || '');
   // Repo-checkout fallback: read HERMES_COMMIT directly when the platform package isn't installed.
@@ -78,13 +78,23 @@ function buildInfo() {
       try { commit = fs.readFileSync(p, 'utf8').trim().replace(/\s+/g, ''); break; } catch {}
     }
   }
-  const bytecode = hermes.bytecodeVersion || null;
+  let bytecode = hermes.bytecodeVersion || null;
+  if (!bytecode) {
+    // No BUILD-INFO.json (a repo checkout, a CI build dir): ask the hermes binary itself.
+    try {
+      const bin = process.env.HH_HERMES || hh().bin('hermes');
+      const m = /bytecode version:\s*(\d+)/i.exec(spawnSync(bin, ['--version'], { encoding: 'utf8', timeout: 10000 }).stdout || '');
+      if (m) bytecode = Number(m[1]);
+    } catch {}
+  }
   return {
-    version: version || 'unknown',
+    version,
     hermes_commit: (commit || 'unknown').slice(0, 12),
     bytecode_version: bytecode,
     napi_version: 10,
-    rn_line: RN_LINE[commit ? commit.slice(0, 8) : ''] || 'unknown',
+    // React Native compatibility is not a property of the commit alone: precompiled .hbc loads only when the app's
+    // hermesc writes the same bytecode version. doctor reads the app's and compares.
+    react_native: 'run `npx headless-hermes doctor` in the app: it compares the bytecode version its hermesc writes with bytecode_version',
   };
 }
 
@@ -94,13 +104,12 @@ function buildInfo() {
 const TOOLS = [
   {
     name: 'hermes_run',
-    description: 'Run a JS file or -e snippet on the headless Hermes engine. Returns stdout, stderr, and exit code.',
+    description: 'Run a JS file or a JS snippet on the headless Hermes engine (no addons: use napi_run for a .node). Returns stdout, stderr, and exit code.',
     inputSchema: {
       type: 'object',
       properties: {
         file: { type: 'string', description: 'Path to the .js file to run (relative to cwd).' },
-        eval: { type: 'string', description: 'JS source to evaluate inline (-e mode).' },
-        addon: { type: 'string', description: 'Optional .node addon to load before the script.' },
+        eval: { type: 'string', description: 'JS source to run (written to a temporary file; hermes has no -e).' },
       },
     },
   },
@@ -119,7 +128,7 @@ const TOOLS = [
   },
   {
     name: 'napi_conformance',
-    description: 'Return the Node-API 10 conformance catalog for this Hermes build: all 155 functions, which are known-different, and the N-API since-version of each.',
+    description: 'Return the Node-API 10 conformance catalog for this Hermes build: all 155 functions, the N-API since-version of each, whether napi-host exports it and which CI demos exercise it (when the catalog was cut from a build), and the known behaviour differences.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -129,12 +138,12 @@ const TOOLS = [
   },
   {
     name: 'build_info',
-    description: 'Return the engine provenance: Hermes commit, bytecode version, N-API version, napi-host version, and the React Native line this commit corresponds to.',
+    description: 'Return the engine provenance: Hermes commit, the bytecode version its hermesc writes, N-API version and napi-host version. For React Native compatibility, run `npx headless-hermes doctor` in the app.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'manifest_write',
-    description: 'Create or update .headless/verify.json (the deterministic CI replay manifest). Fields: engine (hermesCommit, bytecode, rnLine), tests (array of {script, addon, args, expected}), conformance (minNapiVersion).',
+    description: 'Create or replace .headless/verify.json (the deterministic CI replay manifest). Fields: engine (hermesCommit, bytecode), tests (array of {script, addon, args, expected, timeoutMs}).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -160,15 +169,17 @@ function handleTool(name, args) {
   };
   switch (name) {
     case 'hermes_run': {
-      let cmdArgs;
-      if (args.file) {
-        cmdArgs = [args.file];
-      } else if (args.eval) {
-        cmdArgs = ['-e', args.eval];
-      } else {
-        return { error: 'hermes_run: provide either file or eval' };
+      let file = args.file;
+      let tmp = null;
+      if (!file && typeof args.eval === 'string') {
+        tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-run-'));
+        file = path.join(tmp, 'eval.js');
+        fs.writeFileSync(file, args.eval);
       }
-      const r = spawnSync(hostBin('hermes'), cmdArgs, { encoding: 'utf8', timeout: 30000 });
+      if (!file) return { error: 'hermes_run: provide either file or eval' };
+      let r;
+      try { r = spawnSync(hostBin('hermes'), [file], { encoding: 'utf8', timeout: 30000 }); }
+      finally { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }); }
       return {
         stdout: r.stdout || '',
         stderr: r.stderr || '',
@@ -206,6 +217,8 @@ function handleTool(name, args) {
         hermes_commit: data.hermes_commit,
         napi_host_version: data.napi_host_version,
         functions: data.functions,
+        exported: data.exported,
+        exercised: data.exercised,
         known_differences: data.known_differences,
         rows,
       };
@@ -215,10 +228,16 @@ function handleTool(name, args) {
       return buildInfo();
 
     case 'manifest_write': {
+      const m = args.manifest;
+      if (!m || typeof m !== 'object' || !Array.isArray(m.tests)) {
+        return { error: 'manifest_write: manifest must be an object with a "tests" array' };
+      }
+      const bad = m.tests.findIndex((t) => !t || typeof t.script !== 'string');
+      if (bad !== -1) return { error: `manifest_write: tests[${bad}] has no "script"` };
       const out = args.path || path.join(process.cwd(), '.headless', 'verify.json');
       const dir = path.dirname(out);
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(out, JSON.stringify(args.manifest, null, 2) + '\n');
+      fs.writeFileSync(out, JSON.stringify(m, null, 2) + '\n');
       return { path: out, bytes: fs.statSync(out).size };
     }
 
@@ -242,18 +261,16 @@ function respond(id, result, error) {
 function handleRequest(req) {
   const { id, method, params } = req;
   if (!method) return;
+  // A notification (no id) gets no reply, whatever its method (JSON-RPC 2.0).
+  if (id === undefined) return;
 
   switch (method) {
     case 'initialize':
       respond(id, {
         protocolVersion: PROTOCOL_VERSION,
         capabilities: { tools: {} },
-        serverInfo: { name: 'headless-hermes', version: '0.2.1' },
+        serverInfo: { name: 'headless-hermes', version: packageVersion() },
       });
-      break;
-
-    case 'notifications/initialized':
-      // No response for notifications.
       break;
 
     case 'tools/list':

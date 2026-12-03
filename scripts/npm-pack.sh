@@ -49,12 +49,16 @@ JSON
 done
 
 cp -R "$root/npm/headless-hermes" "$out/headless-hermes"
+# The shipped Node-API catalog, from this release's own table (exported, exercised) when dist/ has it (release.yml
+# attaches it); without one, regenerated without those fields rather than carrying an older build's.
+table=(); [ -f "$root/dist/node-api-conformance.json" ] && table=("$root/dist/node-api-conformance.json")
+python3 -I "$root/scripts/gen-shipped-conformance.py" --out "$out/headless-hermes/conformance.json" "${table[@]}"
 node -e "
 const fs=require('fs'),p='$out/headless-hermes/package.json',j=JSON.parse(fs.readFileSync(p));
 j.version='$version'; j.hermes={commit:'$commit'};
 for (const k of Object.keys(j.optionalDependencies)) j.optionalDependencies[k]='$version';
 fs.writeFileSync(p, JSON.stringify(j,null,2)+'\n');
-// Re-stamp the shipped Node-API conformance catalog so it matches the release it ships with.
+// The catalog's napi-host version is this release's (VERSION may differ from the source package.json's).
 const cfP='$out/headless-hermes/conformance.json';
-if (fs.existsSync(cfP)) { const cf=JSON.parse(fs.readFileSync(cfP,'utf8')); cf.hermes_commit='$commit'; cf.napi_host_version='$version'; cf.generated=new Date().toISOString(); fs.writeFileSync(cfP, JSON.stringify(cf,null,1)+'\n'); }"
+const cf=JSON.parse(fs.readFileSync(cfP,'utf8')); cf.napi_host_version='$version'; fs.writeFileSync(cfP, JSON.stringify(cf,null,1)+'\n');"
 echo "$out/headless-hermes"
