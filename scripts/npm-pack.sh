@@ -53,5 +53,8 @@ node -e "
 const fs=require('fs'),p='$out/headless-hermes/package.json',j=JSON.parse(fs.readFileSync(p));
 j.version='$version'; j.hermes={commit:'$commit'};
 for (const k of Object.keys(j.optionalDependencies)) j.optionalDependencies[k]='$version';
-fs.writeFileSync(p, JSON.stringify(j,null,2)+'\n');"
+fs.writeFileSync(p, JSON.stringify(j,null,2)+'\n');
+// Re-stamp the shipped Node-API conformance catalog so it matches the release it ships with.
+const cfP='$out/headless-hermes/conformance.json';
+if (fs.existsSync(cfP)) { const cf=JSON.parse(fs.readFileSync(cfP,'utf8')); cf.hermes_commit='$commit'; cf.napi_host_version='$version'; cf.generated=new Date().toISOString(); fs.writeFileSync(cfP, JSON.stringify(cf,null,1)+'\n'); }"
 echo "$out/headless-hermes"
