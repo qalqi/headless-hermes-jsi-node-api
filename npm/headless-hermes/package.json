@@ -1,7 +1,7 @@
 {
   "name": "@qalqi/headless-hermes",
-  "version": "0.2.1",
-  "description": "Hermes JavaScript engine for headless use (no React Native): hermes and hermesc, hermes-jsi-run (a JSI host for native libraries) and napi-host (Node-API addons on Hermes), the runtime library and headers, prebuilt per platform",
+  "version": "0.3.0",
+  "description": "Hermes JavaScript engine for headless use (no React Native): hermes and hermesc, hermes-jsi-run (a JSI host for native libraries) and napi-host (Node-API addons on Hermes), the runtime library and headers, prebuilt per platform. Agent channel: an MCP server + verify/port skills + a deterministic .headless/verify.json CI replay.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -28,6 +28,10 @@
   "files": [
     "index.js",
     "bin/",
+    "lib/",
+    "mcp-server.js",
+    "agent/",
+    "conformance.json",
     "README.md",
     "LICENSE"
   ],

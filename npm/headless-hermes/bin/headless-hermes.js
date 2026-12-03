@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 'use strict';
-// headless-hermes doctor [--json] [<project dir>]
+// headless-hermes <doctor|init|mcp> [options]
 //
-// Is this machine's prebuilt Hermes installed and working, and does it match the React Native project in <project
-// dir> (default: the current directory)? Checks: the platform package, the tools, the build's provenance, and against
-// the project: its React Native version, the bytecode version its hermesc writes (from the hermes-compiler package)
-// and the Node-API versions its addons declare. Exits 1 if a check fails; warnings don't fail.
+// doctor [--json] [<project dir>]   (or --dir <project dir>) Is this machine's prebuilt Hermes installed and working, and does it match
+//                                    the React Native project? (checks platform pkg, tools, provenance, RN, bytecode,
+//                                    Node-API versions). Exits 1 on a failed check; warnings don't fail.
+// init [<project dir>]              (or --dir <project dir>) Scaffold the agent integration into a project: the MCP
+//                                    server registration, the two skills (.claude/skills/headless-hermes-{verify,port}),
+//                                    an AGENTS.md, a starter .headless/verify.json and the CI workflow that replays it.
+//                                    No build; it only writes files, and never overwrites one that exists.
+// mcp                               Start the headless-hermes MCP server on stdio (JSON-RPC). Used by MCP clients.
 
 const fs = require('fs');
 const path = require('path');
@@ -16,13 +20,117 @@ const NODE_API_VERSION = 10;
 const args = process.argv.slice(2);
 const command = args.shift();
 const json = args.includes('--json');
-const projectDir = path.resolve(args.find((a) => !a.startsWith('-')) || '.');
+
+function optValue(name, def) {
+  const i = args.indexOf(name);
+  return i !== -1 && args[i + 1] && !args[i + 1].startsWith('-') ? args[i + 1] : def;
+}
+// The project dir: --dir <dir>, or the first argument that isn't an option (as doctor took it in 0.2.1).
+function projectArg() {
+  const i = args.indexOf('--dir');
+  return optValue('--dir', null) || args.find((a, j) => !a.startsWith('-') && (i === -1 || j !== i + 1)) || '.';
+}
+
+if (command === 'mcp') {
+  // Run the MCP server in-process (stdio JSON-RPC).
+  require(path.join(__dirname, '..', 'mcp-server.js'));
+  return;
+}
+
+if (command === 'init') {
+  runInit(projectArg());
+  return;
+}
 
 if (command !== 'doctor') {
-  console.error('usage: headless-hermes doctor [--json] [<project dir>]');
+  console.error('usage: headless-hermes <doctor [--json] [<project dir>] | init [--dir <project dir>] | mcp>');
   process.exit(2);
 }
 
+const projectDir = path.resolve(projectArg());
+
+// ---------------------------------------------------------------------------
+// init: scaffold the agent integration into a project (templates live in the
+// package's agent/ directory; placeholders are filled with this build's provenance).
+// ---------------------------------------------------------------------------
+function runInit(targetDir) {
+  const target = path.resolve(targetDir);
+  const pkgRoot = path.join(__dirname, '..');
+  const tpl = path.join(pkgRoot, 'agent');
+  if (!fs.existsSync(tpl)) {
+    console.error('init: agent templates not found in the installed package (this is a source checkout without agent/).');
+    process.exit(2);
+  }
+
+  let build = {};
+  try {
+    build = hh.buildInfo();
+    build.version = build.version || require('../package.json').version;
+    build.hermesCommit = (build.hermes && build.hermes.commit || '').slice(0, 12);
+    build.bytecode = (build.hermes && build.hermes.bytecodeVersion) || null;
+  } catch (e) {
+    build = { version: require('../package.json').version, hermesCommit: '', bytecode: null };
+  }
+  const values = {
+    '{{NAPI_HOST_VERSION}}': build.version,
+    '{{HERMES_COMMIT}}': build.hermesCommit || '(not installed on this machine)',
+    '{{NODE_API_VERSION}}': String(NODE_API_VERSION),
+  };
+
+  const out = [];
+  const kept = [];
+  const copyTree = (srcDir, dstDir) => {
+    fs.mkdirSync(dstDir, { recursive: true });
+    for (const e of fs.readdirSync(srcDir, { withFileTypes: true })) {
+      const s = path.join(srcDir, e.name);
+      const d = path.join(dstDir, e.name);
+      if (e.isDirectory()) { copyTree(s, d); continue; }
+      if (fs.existsSync(d)) { kept.push(path.relative(target, d)); continue; }
+      fs.writeFileSync(d, fill(s));
+      out.push(path.relative(target, d));
+    }
+  };
+
+  // .claude/skills/ + AGENTS.md + .mcp.json + .github/workflows/
+  copyTree(path.join(tpl, 'skills'), path.join(target, '.claude', 'skills'));
+  copyTree(path.join(tpl, 'github'), path.join(target, '.github'));
+  const writeIfAbsent = (rel, content) => {
+    const p = path.join(target, rel);
+    if (!fs.existsSync(p)) { fs.writeFileSync(p, content); out.push(rel); } else kept.push(rel);
+  };
+  writeIfAbsent('AGENTS.md', fill(path.join(tpl, 'AGENTS.md')));
+  writeIfAbsent('.mcp.json', fill(path.join(tpl, '.mcp.json')));
+
+  // Starter manifest, pinned to this build when its provenance is known. No tests yet: --verify passes with a note
+  // until the agent (or you) adds them.
+  const manifest = {
+    engine: build.hermesCommit ? { hermesCommit: build.hermesCommit, bytecode: build.bytecode } : {},
+    tests: [],
+  };
+  const manifestPath = path.join(target, '.headless', 'verify.json');
+  if (!fs.existsSync(manifestPath)) {
+    fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+    out.push('.headless/verify.json');
+  } else kept.push('.headless/verify.json');
+
+  function fill(p) {
+    let t = fs.readFileSync(p, 'utf8');
+    for (const [k, v] of Object.entries(values)) t = t.split(k).join(v);
+    return t;
+  }
+
+  console.log(`init: wrote ${out.length} file(s) under ${target}`);
+  for (const f of out) console.log(`  + ${f}`);
+  for (const f of kept) console.log(`  = ${f} (exists, kept)`);
+  console.log('\nAsk your agent: "verify my native module on Hermes", or "port my JSI module to Node-API".');
+  console.log('Then run it in CI with:  npx napi-host --verify .headless/verify.json');
+  process.exit(0);
+}
+
+// ---------------------------------------------------------------------------
+// doctor: unchanged from 0.2.1.
+// ---------------------------------------------------------------------------
 const checks = [];
 const add = (status, name, message) => checks.push({ status, name, message });
 

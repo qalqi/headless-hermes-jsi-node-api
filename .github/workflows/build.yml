@@ -71,12 +71,43 @@ jobs:
           scripts/conformance.sh
           cat out/node-api-conformance.md >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Agent-integration self-test (MCP round-trip + a real --verify replay)
+        env:
+          HH_NAPI_HOST: ${{ github.workspace }}/build/napi-host/napi-host
+        run: |
+          chmod +x scripts/agent-selftest.sh
+          bash scripts/agent-selftest.sh
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: node-api-conformance
           path: |
             out/node-api-conformance.json
             out/node-api-conformance.md
+
+      # react-native-node-api's addon tests (its node-addon-examples list and its own four tests), built for this
+      # machine and run on napi-host and on Node with the same .node files. Known issues are listed with a category
+      # and a repro; a new difference fails, and so does a known issue that no longer happens.
+      - name: react-native-node-api's addon tests on napi-host and Node
+        run: |
+          status=0
+          scripts/compat-rn-node-api.sh "$PWD/build/napi-host/napi-host" "$HERMES_SRC_DIR/include/hermes/napi" out/rn-node-api || status=$?
+          cat out/rn-node-api/run/rn-node-api-compat.md >> "$GITHUB_STEP_SUMMARY" || true
+          exit $status
+
+      - name: Known issue tsfn-teardown-hang still reproduces on the pinned Hermes
+        run: scripts/repro-tsfn-teardown.sh build
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: rn-node-api-compat
+          path: |
+            out/rn-node-api/run/rn-node-api-compat.json
+            out/rn-node-api/run/rn-node-api-compat.md
+            out/rn-node-api/run/work/*/*.out
+            out/rn-node-api/run/work/*/build.log
+            build/repro/tsfn-teardown/*.log
 
   demo-macos:
     # macOS only on hermes-* release tags (one line to run it everywhere: set this to `true`).

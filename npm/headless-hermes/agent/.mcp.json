@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "headless-hermes": {
+      "command": "npx",
+      "args": ["-y", "@qalqi/headless-hermes@{{NAPI_HOST_VERSION}}", "mcp"],
+      "env": {}
+    }
+  }
+}
