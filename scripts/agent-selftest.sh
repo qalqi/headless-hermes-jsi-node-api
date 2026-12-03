@@ -5,8 +5,12 @@
 #      tools/call for build_info and napi_conformance). These read only JSON, so
 #      they run with no platform binary.
 #   3. If a napi-host binary is available (HH_NAPI_HOST, or an installed platform
-#      package, or a prebuilt build/napi-host/napi-host), do a real `--verify`
-#      smoke against a tiny golden manifest. Otherwise print "skip" and pass.
+#      package, or a prebuilt build/napi-host/napi-host), replay real manifests:
+#      the hello addon against its golden output with the engine pin (the
+#      build's commit from HERMES_COMMIT), a wrong pin (must fail) and an empty
+#      manifest (passes with a note). Otherwise print "skip" and pass.
+#   4. init into an empty project: the files it writes, and a second run keeps
+#      a file the user edited.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 pkg="$root/npm/headless-hermes"
@@ -62,15 +66,41 @@ host="$(find_host || true)"
 if [ -z "$host" ]; then
   echo "   skip: no napi-host binary available (set HH_NAPI_HOST or install a platform package)"
 else
-  # A trivial golden test: a script that prints a fixed line, no addon.
-  printf 'console.log("verify-smoke-ok");' > "$tmp/prog.js"
-  printf 'verify-smoke-ok\n' > "$tmp/golden.txt"
-  cat > "$tmp/verify.json" <<JSON
-{ "engine": {}, "tests": [ { "script": "$tmp/prog.js", "expected": "$tmp/golden.txt" } ] }
+  hello="$(dirname "$(dirname "$host")")/napi-addons/hello/hello.node"
+  commit="$(tr -d '[:space:]' < "$root/HERMES_COMMIT")"
+  replay() { HH_NAPI_HOST="$host" HH_HERMES_COMMIT="$commit" "$node" "$pkg/bin/napi-host.js" --verify "$1" --json; }
+  field() { "$node" -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s)[process.argv[1]]))' "$1"; }
+  if [ -f "$hello" ]; then
+    cat > "$tmp/verify.json" <<JSON
+{ "engine": { "hermesCommit": "${commit:0:12}" },
+  "tests": [ { "script": "$root/napi-addons/hello/demo.js", "addon": "$hello", "expected": "$root/expected/napi-hello.txt" } ] }
 JSON
-  out="$(HH_NAPI_HOST="$host" "$node" "$pkg/bin/napi-host.js" --verify "$tmp/verify.json" --json)"
-  echo "$out"
-  echo "$out" | "$node" -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);if(j.ok!==true)process.exit(1);if(j.tests[0].ok!==true)process.exit(1);console.log("   ok --verify replay matched the golden output")})'
+    out="$(replay "$tmp/verify.json")" || { echo "$out"; echo "   FAIL --verify with the hello addon"; exit 1; }
+    [ "$(echo "$out" | field ok)" = true ] && echo "   ok --verify: hello addon matched its golden output, engine pin ${commit:0:12} matched"
+    sed "s/\"${commit:0:12}\"/\"0000000deadbeef\"/" "$tmp/verify.json" > "$tmp/wrong-pin.json"
+    if replay "$tmp/wrong-pin.json" > /dev/null; then echo "   FAIL --verify passed with a wrong engine pin"; exit 1; fi
+    echo "   ok --verify: a wrong engine pin fails"
+  else
+    echo "   skip hello addon: $hello not built"
+  fi
+  printf '{ "engine": {}, "tests": [] }\n' > "$tmp/empty.json"
+  out="$(replay "$tmp/empty.json")" || { echo "$out"; echo "   FAIL --verify with no tests"; exit 1; }
+  echo "   ok --verify: no tests yet passes ($(echo "$out" | field note | cut -c1-40)...)"
 fi
+
+echo "4) init into an empty project"
+proj="$tmp/project"; mkdir -p "$proj"
+"$node" "$pkg/bin/headless-hermes.js" init "$proj" > "$tmp/init.out"
+for f in .claude/skills/headless-hermes-verify/SKILL.md .claude/skills/headless-hermes-port/SKILL.md \
+         .github/workflows/headless-hermes-verify.yml AGENTS.md .mcp.json .headless/verify.json; do
+  [ -f "$proj/$f" ] || { cat "$tmp/init.out"; echo "   FAIL init did not write $f"; exit 1; }
+done
+head -2 "$proj/.claude/skills/headless-hermes-verify/SKILL.md" | grep -q '^name: headless-hermes-verify' \
+  || { echo "   FAIL the verify skill has no name frontmatter"; exit 1; }
+echo "# edited" >> "$proj/.github/workflows/headless-hermes-verify.yml"
+"$node" "$pkg/bin/headless-hermes.js" init --dir "$proj" > /dev/null
+grep -q '^# edited' "$proj/.github/workflows/headless-hermes-verify.yml" \
+  || { echo "   FAIL a second init overwrote an edited workflow"; exit 1; }
+echo "   ok init wrote 6 files; a second run kept the edited workflow"
 
 echo "selftest: PASS"
