@@ -7,8 +7,9 @@ Loads `.node` addons via `hermes_napi_load_module` (exposing each addon on `glob
 - `console` (formatted as Node formats the common cases) and `print(...)`
 - `require()` for `.js`, `.json` and `.node` files, resolved as Node does: relative paths, `node_modules` upward, a
   package's `main`, `index` files; `module`, `exports`, `__filename`, `__dirname`; `process.platform`, `process.arch`,
-  `process.argv`. The script itself runs as the main module.
-- `setTimeout` / `clearTimeout`
+  `process.argv`, `process.exitCode`. The script itself runs as the main module.
+- `setTimeout` / `clearTimeout`, and `setImmediate` / `clearImmediate` as zero-delay timers (Node runs immediates in a
+  phase of their own, after I/O; napi-host has one queue)
 - `Promise` microtasks (`RuntimeConfig::Builder().withMicrotaskQueue(true)` and `Runtime::drainJobs()`)
 - Worker-pool `post_work` / `cancel_work` (`napi_create_async_work`, `napi_queue_async_work`, `napi_cancel_async_work`)
 - Thread-safe `post_task` and `ref_loop` / `unref_loop` (`napi_create_threadsafe_function`)
@@ -19,7 +20,7 @@ Loads `.node` addons via `hermes_napi_load_module` (exposing each addon on `glob
 ./napi-host [--json | --json=<file>] <script.js> [<addon.node> ...] [-- <script arguments>]
 ```
 
-Exit codes: 0 when the script ran, 1 after an uncaught JavaScript error, 2 when the host failed (bad arguments, a script
+Exit codes: 0 when the script ran (or `process.exitCode`, when the script set it, as in Node), 1 after an uncaught JavaScript error, 2 when the host failed (bad arguments, a script
 that can't be read, an addon that doesn't load). With `--json`, the error isn't printed as text: one JSON object goes to
 stderr at exit (or to the file):
 

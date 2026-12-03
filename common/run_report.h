@@ -46,8 +46,11 @@ class RunReport {
     if (!json_) std::cerr << message << std::endl;
   }
 
+  /// The exit code the script asked for (process.exitCode, as in Node), used when the run had no error.
+  void setScriptExitCode(int code) { scriptExitCode_ = code; }
+
   bool failed() const { return kind_ != RunError::None; }
-  int exitCode() const { return kind_ == RunError::None ? 0 : kind_ == RunError::JS ? 1 : 2; }
+  int exitCode() const { return kind_ == RunError::None ? scriptExitCode_ : kind_ == RunError::JS ? 1 : 2; }
 
   /// Writes the JSON result (with --json) and returns the exit code.
   int finish() {
@@ -100,6 +103,7 @@ class RunReport {
   std::string jsonPath_;
   RunError kind_ = RunError::None;
   std::string message_;
+  int scriptExitCode_ = 0;
 };
 
 inline RunReport &report() {

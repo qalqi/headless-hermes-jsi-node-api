@@ -94,7 +94,17 @@
   }
 
   if (typeof globalThis.process !== "object") {
-    globalThis.process = { platform: native.platform, arch: native.arch, argv: native.argv, env: {} };
+    globalThis.process = { platform: native.platform, arch: native.arch, argv: native.argv, env: {}, exitCode: undefined };
+  }
+
+  // setImmediate / clearImmediate, as a zero-delay timer: napi-host has one timer queue, where Node runs immediates in
+  // a phase of their own after I/O.
+  if (typeof globalThis.setImmediate !== "function") {
+    globalThis.setImmediate = function (fn) {
+      var args = Array.prototype.slice.call(arguments, 1);
+      return setTimeout(function () { fn.apply(undefined, args); }, 0);
+    };
+    globalThis.clearImmediate = function (id) { clearTimeout(id); };
   }
 
   return function runMain(path) {
