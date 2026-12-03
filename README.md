@@ -3,10 +3,15 @@
 [![build](https://github.com/qalqi/headless-hermes-jsi-node-api/actions/workflows/build.yml/badge.svg)](https://github.com/qalqi/headless-hermes-jsi-node-api/actions/workflows/build.yml)
 [![npm](https://img.shields.io/npm/v/@qalqi/headless-hermes)](https://www.npmjs.com/package/@qalqi/headless-hermes)
 
-Run the [Hermes](https://github.com/facebook/hermes) JavaScript engine headless: no React Native, no app, no device.
-Each example embeds Hermes in a small native program, through **JSI** (the C++ API React Native uses) or through
-Hermes' **Node-API** (the ABI-stable C API Node.js addons are written against). Use them to learn how Hermes is
-embedded, to test native modules on a desktop or in CI in seconds, or as a starting point for your own host.
+**Test your native module on Hermes without waiting for a simulator.** Build your JSI library or Node-API addon,
+and run it on the real [Hermes](https://github.com/facebook/hermes) engine, locally or in CI, in seconds: no React
+Native app, no Metro, no device. The same check that takes an app build and a simulator boot runs here as one
+command, on every commit.
+
+Two ready-made hosts do it: `hermes-jsi-run` loads a **JSI** library (the C++ API React Native modules use), and
+`napi-host` loads a **Node-API** addon (the ABI-stable C API Node.js addons are written against), unmodified, and
+prints the same output it prints on Node. The examples around them show, step by step, how Hermes is embedded, and
+are a starting point for your own host.
 
 Every example is an independent CMake project you can copy out and adapt; they also build and test together.
 
