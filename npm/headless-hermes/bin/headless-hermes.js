@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// headless-hermes <doctor|init|mcp> [options]
+// headless-hermes <doctor|init|verify|mcp> [options]
 //
 // doctor [--json] [<project dir>]   (or --dir <project dir>) Is this machine's prebuilt Hermes installed and working, and does it match
 //                                    the React Native project? (checks platform pkg, tools, provenance, RN, bytecode,
@@ -9,6 +9,11 @@
 //                                    server registration, the two skills (.claude/skills/headless-hermes-{verify,port}),
 //                                    an AGENTS.md, a starter .headless/verify.json and the CI workflow that replays it.
 //                                    No build; it only writes files, and never overwrites one that exists.
+// verify [manifest] [--engine e1,e2] [--json] [--badge]   Run the SAME test set from the manifest through each native
+//                                    N-API engine and report a per-engine pass / known-difference / fail matrix.
+//                                    `napi-host --verify` stays the Hermes-only runner; this is the thin orchestrator
+//                                    for the multi-engine claim. --badge writes the generated shields.io JSON + SVG +
+//                                    markdown under <manifest dir>/badge/ (a failing engine can never yield a green badge).
 // mcp                               Start the headless-hermes MCP server on stdio (JSON-RPC). Used by MCP clients.
 
 const fs = require('fs');
@@ -42,9 +47,83 @@ if (command === 'init') {
   return;
 }
 
+if (command === 'verify') {
+  runVerify();
+  return;
+}
+
 if (command !== 'doctor') {
-  console.error('usage: headless-hermes <doctor [--json] [<project dir>] | init [--dir <project dir>] | mcp>');
+  console.error('usage: headless-hermes <doctor [--json] [<project dir>] | init [--dir <project dir>] | verify [manifest] [--engine e1,e2] [--json] [--badge] | mcp>');
   process.exit(2);
+}
+
+// ---------------------------------------------------------------------------
+// verify: the engine-agnostic orchestrator. Runs each test from the manifest
+// through every requested engine and aggregates a per-engine tri-state matrix.
+// ---------------------------------------------------------------------------
+function runVerify() {
+  const engines = (optValue('--engine', '') || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const withBadge = args.includes('--badge');
+  // The manifest is the first positional that is not an option's value (--engine <list> consumes one).
+  const engineIdx = args.indexOf('--engine');
+  const manifestPath = args.find((a, j) => !a.startsWith('-') && (engineIdx === -1 || j !== engineIdx + 1))
+    || path.join(process.cwd(), '.headless', 'verify.json');
+
+  let verify, enginesMod;
+  try { verify = require('../lib/verify.js'); } catch { verify = require(path.join(__dirname, '..', 'lib', 'verify.js')); }
+  try { enginesMod = require('../lib/engines.js'); } catch { enginesMod = require(path.join(__dirname, '..', 'lib', 'engines.js')); }
+
+  let manifest;
+  try { manifest = verify.loadManifest(path.resolve(manifestPath)); }
+  catch (e) {
+    if (json) console.log(JSON.stringify({ ok: false, error: `manifest: ${e.message}` }));
+    else console.error(`verify: ${e.message}`);
+    process.exit(2);
+  }
+
+  // Test paths in the manifest are relative to where the command runs (the repo root in CI, the
+  // project dir for a user), exactly as `napi-host --verify` resolves them. The badge writes
+  // next to the manifest.
+  const baseDir = process.cwd();
+  const manifestDir = path.dirname(path.resolve(manifestPath));
+  const badgeDir = path.join(manifestDir, 'badge');
+  const matrix = enginesMod.runMatrix(manifest, baseDir, { engines, manifestPath: path.resolve(manifestPath) });
+  const badge = enginesMod.badge(matrix, 'verified');
+
+  if (withBadge) {
+    fs.mkdirSync(badgeDir, { recursive: true });
+    fs.writeFileSync(path.join(badgeDir, 'badge.json'), JSON.stringify(badge.endpoint, null, 2) + '\n');
+    fs.writeFileSync(path.join(badgeDir, 'badge.svg'), badge.svg + '\n');
+    fs.writeFileSync(path.join(badgeDir, 'badge.md'), badge.markdown + '\n');
+    fs.writeFileSync(path.join(badgeDir, 'matrix.json'), JSON.stringify(matrix, null, 2) + '\n');
+  }
+
+  if (json) {
+    // The full canonical matrix (tallies, meta versions, known-difference catalog, badge) — this is
+    // what CI commits to out/engine-matrix.json and what gen-readme-facts.js renders.
+    console.log(JSON.stringify(matrix, null, 1));
+  } else {
+    for (const eng of matrix.order) {
+      const e = matrix.engines[eng];
+      const t = e.tally;
+      const mark = t.fail ? 'FAIL' : (t.pending ? 'PEND' : 'ok  ');
+      console.log(`${mark} ${eng.padEnd(8)} ${t.total} test(s): ${t.pass} pass, ${t.knownDifference} known-diff, ${t.fail} fail${t.pending ? `, ${t.pending} pending` : ''}`);
+      for (const r of e.rows) {
+        if (r.status !== 'pass') console.log(`     ${r.status.padEnd(16)} ${r.name}${r.note ? `  (${r.note})` : ''}`);
+      }
+    }
+    console.log('');
+    if (badge.green) {
+      const known = badge.counts.known;
+      const suffix = known.length ? ` \u2014 ${known.map((e) => `${e}: ${matrix.engines[e].tally.knownDifference} known diff`).join('; ')}` : '';
+      console.log(`badge: Verified on ${[...badge.counts.clean, ...known].join(' \u00b7 ') || 'n/a'}${suffix}${badge.counts.pending.length ? ` (${badge.counts.pending.join(', ')} pending \u2014 not run here)` : ''}`);
+    } else {
+      console.log(`badge: NOT VERIFIED \u2014 ${badge.counts.failed.join(', ')} failing${badge.counts.pending.length ? `; ${badge.counts.pending.join(', ')} pending` : ''}`);
+      console.log(`     a failing engine can never produce a green badge.`);
+    }
+    if (withBadge) console.log(`badge written under ${path.relative(baseDir, badgeDir) || badgeDir}/ (badge.json, badge.svg, badge.md, matrix.json)`);
+  }
+  process.exit(matrix.ok ? 0 : 1);
 }
 
 const projectDir = path.resolve(projectArg());
