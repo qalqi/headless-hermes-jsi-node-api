@@ -9,9 +9,17 @@ Native app, no Metro, no device. The same check that takes an app build and a si
 command, on every commit.
 
 Two ready-made hosts do it: `hermes-jsi-run` loads a **JSI** library (the C++ API React Native modules use), and
-`napi-host` loads a **Node-API** addon (the ABI-stable C API Node.js addons are written against), unmodified, and
-prints the same output it prints on Node. The examples around them show, step by step, how Hermes is embedded, and
-are a starting point for your own host.
+`napi-host` loads a **Node-API** addon, unmodified, and prints the same output it prints on Node.
+
+**Take your native library from React Native to the whole npm ecosystem.** A JSI module runs in React Native only.
+The same code behind Node-API, the ABI-stable C API that Node.js addons are written against, is one binary per
+platform for React Native (on Hermes, through
+[react-native-node-api](https://github.com/callstackincubator/react-native-node-api)), Node, Electron, and Bun and
+Deno, which implement Node-API too. ABI-stable means future-ready: an addon built against Node-API keeps loading on
+later Node and Hermes releases without a rebuild. `napi-host` is where you prove it: the same `.node` file, the same
+output, on Hermes and on Node.
+
+The examples around the hosts show, step by step, how Hermes is embedded, and are a starting point for your own host.
 
 Every example is an independent CMake project you can copy out and adapt; they also build and test together.
 
