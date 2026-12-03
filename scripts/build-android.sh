@@ -28,10 +28,12 @@ cmake -S "$src" -B "$abuild" -G Ninja "${toolchain[@]}" \
 # Only what the hosts and the package use (their link dependencies come with them). Not `all`: Hermes' Node-API
 # conformance addons (external/node-api-cts) leave napi_* to the host at load time, and the NDK links shared libraries
 # with --no-undefined.
-cmake --build "$abuild" --target hermes hermesvm hermesvm_a hermesNapi
+cmake --build "$abuild" --target hermes hermesvm hermesvm_a hermesNapi jsi
 
 echo "Cross-building the hosts and the C addon examples in $demos"
-cmake -S "$root" -B "$demos" -G Ninja "${toolchain[@]}" -DHERMES_SRC_DIR="$src" -DHERMES_BUILD_DIR="$abuild"
+# The NDK toolchain confines find_library/find_path to its sysroot; the Hermes build is outside it.
+cmake -S "$root" -B "$demos" -G Ninja "${toolchain[@]}" -DHERMES_SRC_DIR="$src" -DHERMES_BUILD_DIR="$abuild" \
+  -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=BOTH -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=BOTH
 cmake --build "$demos" --target napi-host hermes-jsi-run jsirunworker napi_hello napi_async napi_lifecycle
 
 name="android-arm64-hermes-${commit:0:12}"
