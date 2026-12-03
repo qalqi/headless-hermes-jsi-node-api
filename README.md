@@ -13,6 +13,20 @@ Every example is an independent CMake project you can copy out and adapt; they a
 New to JSI? The [unofficial JSI docs](https://incubator.callstack.com/unofficial-jsi-docs/index.html) (Callstack
 Incubator) explain the API these examples use: runtimes, values, host functions and host objects.
 
+## Tested with react-native-node-api's suite
+
+[react-native-node-api](https://github.com/callstackincubator/react-native-node-api) (Callstack Incubator) brings Node-API addons to React Native apps on iOS and Android, on Hermes' Node-API, and
+tests them inside an app on a simulator or device. This repository runs that suite headless on every commit: each
+addon (react-native-node-api's selection of nodejs/node-addon-examples and its own four tests) is built for the
+machine, and the same `.node` file runs on `napi-host` and on Node.
+
+**20 of 24 behave exactly as on Node; the other 4 are known, with a reason and a repro each**: two need libuv,
+`buffers` checks React Native's `Uint8Array` behaviour (which `napi-host` shares and Node doesn't), and one is a
+Hermes bug these runs found and reported upstream:
+[meta/hermes#2364](https://github.com/meta/hermes/issues/2364) (repro in [`repro/tsfn-teardown`](repro/tsfn-teardown)).
+A known issue that stops happening fails CI, so the list stays true. Run it yourself:
+[`scripts/compat-rn-node-api.sh`](scripts/compat-rn-node-api.sh).
+
 ## Quick start
 
 ```sh
