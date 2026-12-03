@@ -50,8 +50,9 @@ scripts/test.sh    # runs every example and checks its output
 scripts/test-node.sh  # runs the Node-API examples on Node (22.14+) against the same expected output
 ```
 
-Requirements: CMake 3.22 or later, Ninja, a C++17 compiler and git. Tested on Linux and macOS (Windows is not
-tested yet; pull requests welcome). The first build compiles Hermes and takes a while; later builds reuse it.
+Requirements: CMake 3.22 or later, Ninja, a C++17 compiler and git. <!-- facts:platforms -->
+Tested on Linux x64, Linux arm64 and macOS arm64 (no Windows yet; pull requests welcome).
+<!-- /facts:platforms --> The first build compiles Hermes and takes a while; later builds reuse it.
 
 ## Examples
 
@@ -79,6 +80,10 @@ Hermes is built from the commit in [`HERMES_COMMIT`](HERMES_COMMIT), on Hermes' 
 JSI and Node-API (`API/napi`, Node-API version 10). CI rebuilds it weekly, and the [hermes-update](.github/workflows/hermes-update.yml) workflow proposes a newer `static_h` commit as a pull request once it builds and every example passes. To use a Hermes you already built, point
 the scripts at it:
 
+<!-- facts:hermes -->
+Currently pinned to Hermes `static_h` [`64d47e223980`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd): HBC bytecode version 100.
+<!-- /facts:hermes -->
+
 ```sh
 HERMES_SRC_DIR=/path/to/hermes HERMES_BUILD_DIR=/path/to/hermes-build scripts/build.sh
 ```
@@ -99,8 +104,9 @@ reported to the GC, async work and thread-safe functions need an event loop from
 
 ## Prebuilt Hermes
 
-The [prebuilt workflow](.github/workflows/release.yml) packages the pinned Hermes for Linux x64, Linux arm64 and macOS
-arm64: headers (JSI, Hermes, Node-API, and the VM headers a Node-API host builds against), the shared runtime
+The [prebuilt workflow](.github/workflows/release.yml) packages the pinned Hermes for <!-- facts:release-platforms -->
+Linux x64, Linux arm64 and macOS arm64
+<!-- /facts:release-platforms -->: headers (JSI, Hermes, Node-API, and the VM headers a Node-API host builds against), the shared runtime
 (`libhermesvm`), the static libraries a Node-API host links, the `hermes-jsi-run` and `napi-host` hosts, the
 `hermes` and `hermesc` tools, Hermes' license and the exact commit, with a SHA-256 checksum. Releases are published
 under [Releases](https://github.com/qalqi/headless-hermes-jsi-node-api/releases).

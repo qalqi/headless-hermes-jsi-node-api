@@ -207,16 +207,29 @@ The host runs the event loop addons need, and they behave as on Node:
 - **External array buffers**, **finalizers** and **env cleanup hooks**.
 
 `gc()` is always there (Hermes' own), so a test can collect garbage and check that its finalizers ran. Every addon
-example in the repository prints the same output on `napi-host` as on Node, and CI runs them under AddressSanitizer
-and Valgrind.
+example in the repository prints the same output on `napi-host` as on Node.
 
-**Which Node-API functions?** `napi-host` exports all 155 functions of Node-API 10. Each
-[release](https://github.com/qalqi/headless-hermes-jsi-node-api/releases) attaches `node-api-conformance.md` and
-`.json`, which give for every function:
-- the Node-API version it arrived in;
-- whether `napi-host` exports it;
-- which tested examples call it;
-- known differences: external strings are always copied, and `napi_adjust_external_memory` only keeps a count.
+<!-- facts:sanitizers -->
+Memory-checked in CI (the `napi-asan` workflow): the C addon examples (the C addon examples) and their stress variants run under AddressSanitizer/LeakSanitizer and Valgrind. `napi-host` and its C addons are instrumented; the pinned Hermes is whole-archived in and uninstrumented, so a gate fails only when a leak points at this project's source (not the engine's GC heap).
+<!-- /facts:sanitizers -->
+
+<!-- facts:conformance -->
+`napi-host` exports all 155 functions of Node-API 10; 42 of them are exercised by the examples in `scripts/test.sh`.
+Each [release](https://github.com/qalqi/headless-hermes-jsi-node-api/releases) attaches `node-api-conformance.md` and `.json`: for every function, the Node-API version it arrived in, whether `napi-host` exports it, which tested examples call it, and the known differences (external strings are always copied; `napi_adjust_external_memory` only keeps a count).
+<!-- /facts:conformance -->
+
+<!-- facts:rn-node-api -->
+Running `react-native-node-api`'s 24 addon examples/tests against this host: 20 pass, 4 known issues, 0 known issues no longer happen, 0 new failures.
+
+| Example / test | Status | Why |
+|---|---|---|
+| `1-getting-started/7_factory_wrap/node-addon-api` | known: `needs-libuv-7-factory-wrap` | needs-libuv |
+| `2-js-to-native-conversion/8_passing_wrapped/node-addon-api` | known: `needs-libuv-8-passing-wrapped` | needs-libuv |
+| `react-native-node-api/buffers` | known: `buffer-tostring` | host-semantic-difference |
+| `react-native-node-api/threadsafe-function` | known: `tsfn-teardown-hang` | upstream-bug: [meta/hermes#2364](https://github.com/meta/hermes/issues/2364) |
+
+Each run keeps its output in the CI `rn-node-api-compat` artifact: `work/<test>/node.out`, `napi-host.out` and `build.log`.
+<!-- /facts:rn-node-api -->
 
 ### react-native-node-api's tests, headless, on every commit
 
@@ -241,15 +254,16 @@ No app build, no simulator. The full table is in each CI run's summary.
 
 ## What you get
 
+<!-- facts:npm-platforms -->
 | Platform | Package (installed for you) |
 |---|---|
 | Linux x64 | [`@qalqi/headless-hermes-linux-x64`](https://www.npmjs.com/package/@qalqi/headless-hermes-linux-x64) |
 | Linux arm64 | [`@qalqi/headless-hermes-linux-arm64`](https://www.npmjs.com/package/@qalqi/headless-hermes-linux-arm64) |
 | macOS arm64 | [`@qalqi/headless-hermes-darwin-arm64`](https://www.npmjs.com/package/@qalqi/headless-hermes-darwin-arm64) |
 
-Each has `bin/` (`hermes`, `hermesc`, `hermes-jsi-run`, `napi-host`), `lib/libhermesvm` and `include/` (JSI, Hermes,
-Node-API, `headless_hermes.h`). npm picks the one for
-your machine; you only ever install `@qalqi/headless-hermes`.
+Each has `bin/` (`hermes`, `hermesc`, `hermes-jsi-run`, `napi-host`), `lib/libhermesvm` and `include/` (JSI, Hermes, Node-API, `headless_hermes.h`).
+npm picks the one for your machine; you only ever install `@qalqi/headless-hermes`.
+<!-- /facts:npm-platforms -->
 
 ```js
 const hermes = require('@qalqi/headless-hermes');
@@ -279,9 +293,12 @@ and with them `headless_hermes::napi`, for a Node-API host of your own.
 
 ## Which Hermes?
 
-A pinned commit of Hermes' `static_h` branch, the one with JSI and Node-API (it reports itself as Hermes 1.0.0), on
-HBC bytecode version 100. That is ahead of every React Native release so far: an app's JavaScript runs here, but its
-precompiled `.hbc` files don't (`headless-hermes doctor` checks a project):
+<!-- facts:hermes -->
+Currently pinned to Hermes `static_h` [`64d47e223980`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd): HBC bytecode version 100.
+<!-- /facts:hermes -->
+
+That is ahead of every React Native release so far: an app's JavaScript runs here, but its precompiled `.hbc` files
+don't (`headless-hermes doctor` checks a project):
 
 | React Native | Expo SDK | Its Hermes (`hermes-compiler`) | HBC bytecode |
 |---|---|---|---|
