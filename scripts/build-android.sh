@@ -25,7 +25,10 @@ cmake -S "$src" -B "$abuild" -G Ninja "${toolchain[@]}" \
   -DIMPORT_HOST_COMPILERS="$host/ImportHostCompilers.cmake" \
   -DHERMES_ENABLE_NAPI=ON -DHERMES_ENABLE_TEST_SUITE=OFF -DHERMES_BUILD_APPLE_FRAMEWORK=OFF \
   -DHERMES_UNICODE_LITE=ON  # Hermes' own Unicode tables: the Android (Java) backend needs fbjni and a JVM
-cmake --build "$abuild"
+# Only what the hosts and the package use (their link dependencies come with them). Not `all`: Hermes' Node-API
+# conformance addons (external/node-api-cts) leave napi_* to the host at load time, and the NDK links shared libraries
+# with --no-undefined.
+cmake --build "$abuild" --target hermes hermesvm hermesvm_a hermesNapi
 
 echo "Cross-building the hosts and the C addon examples in $demos"
 cmake -S "$root" -B "$demos" -G Ninja "${toolchain[@]}" -DHERMES_SRC_DIR="$src" -DHERMES_BUILD_DIR="$abuild"
