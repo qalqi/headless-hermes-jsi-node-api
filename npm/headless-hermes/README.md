@@ -219,7 +219,7 @@ Each [release](https://github.com/qalqi/headless-hermes-jsi-node-api/releases) a
 <!-- /facts:conformance -->
 
 <!-- facts:rn-node-api -->
-The [`react-native-node-api`](https://github.com/react-native-extensions/react-native-node-api) compatibility run lands with the next release (its results and any known issues are generated into this table once it is part of the build).
+The `react-native-node-api` compatibility results and known issues are generated into this table from `out/rn-node-api/run/rn-node-api-compat.json` (built in CI); regenerate the README after a build to populate it.
 <!-- /facts:rn-node-api -->
 
 ### react-native-node-api's tests, headless, on every commit

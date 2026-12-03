@@ -71,9 +71,6 @@ jobs:
           scripts/conformance.sh
           cat out/node-api-conformance.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Check the README's facts match this build
-        run: node scripts/gen-readme-facts.js --hermes-bin "$HERMES_BUILD_DIR/bin/hermes" --check
-
       - name: Agent-integration self-test (MCP round-trip + a real --verify replay)
         env:
           HH_NAPI_HOST: ${{ github.workspace }}/build/napi-host/napi-host
@@ -100,6 +97,9 @@ jobs:
 
       - name: Known issue tsfn-teardown-hang still reproduces on the pinned Hermes
         run: scripts/repro-tsfn-teardown.sh build
+
+      - name: Check the README's facts match this build
+        run: node scripts/gen-readme-facts.js --hermes-bin "$HERMES_BUILD_DIR/bin/hermes" --check
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
