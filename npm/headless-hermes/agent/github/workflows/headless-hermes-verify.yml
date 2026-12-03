@@ -1,0 +1,34 @@
+# Replays .headless/verify.json on every PR with no AI in the loop.
+# The agent writes the manifest once (expensive); this step is cheap and deterministic.
+#
+# Fill in the `Build the addon` step for your build system (node-gyp, cmake, cargo/napi-rs, …).
+# Everything else is generic: install headless-hermes, then `npx napi-host --verify`.
+name: headless-hermes-verify
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 20
+
+      - name: Install
+        run: npm ci --omit=dev || npm install
+
+      - name: Build the addon
+        # TODO: your addon build (node-gyp / cmake / napi-rs). The .node must exist at the
+        # path named in .headless/verify.json before this step runs.
+        run: echo "TODO: build the .node named in .headless/verify.json"
+
+      - name: Install headless-hermes
+        run: npm install -g @qalqi/headless-hermes@{{NAPI_HOST_VERSION}}
+
+      - name: Replay the verify manifest (deterministic, no AI)
+        run: npx napi-host --verify .headless/verify.json
