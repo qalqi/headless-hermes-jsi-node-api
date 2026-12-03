@@ -71,6 +71,9 @@ jobs:
           scripts/conformance.sh
           cat out/node-api-conformance.md >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Check the README's facts match this build
+        run: python3 scripts/gen-readme-facts.py --hermes-bin "$HERMES_BUILD_DIR/bin/hermes" --check
+
       - name: Agent-integration self-test (MCP round-trip + a real --verify replay)
         env:
           HH_NAPI_HOST: ${{ github.workspace }}/build/napi-host/napi-host
