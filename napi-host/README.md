@@ -16,8 +16,21 @@ Loads `.node` addons via `hermes_napi_load_module` (exposing each addon on `glob
 ## Usage
 
 ```sh
-./napi-host <script.js> [<addon.node> ...] [-- <script arguments>]
+./napi-host [--json | --json=<file>] <script.js> [<addon.node> ...] [-- <script arguments>]
 ```
+
+Exit codes: 0 when the script ran, 1 after an uncaught JavaScript error, 2 when the host failed (bad arguments, a script
+that can't be read, an addon that doesn't load). With `--json`, the error isn't printed as text: one JSON object goes to
+stderr at exit (or to the file):
+
+```console
+$ ./napi-host --json /work/throw.js; echo "exit $?"
+before
+{"ok":false,"exitCode":1,"error":{"kind":"js","message":"Error: boom\n    at anonymous (/work/throw.js:2:16)\n    at call (native)\n    at load (napi-host:prelude.js:77:16)\n    at runMain (napi-host:prelude.js:101:9)"}}
+exit 1
+```
+
+([`cli/throw.js`](../cli/throw.js); `scripts/test-cli.sh` checks every exit code on both hosts.)
 
 Addons given on the command line are also exposed as globals, named after the file. Arguments after `--` are the
 script's, in `process.argv` after the host and the script. [`require-demo/`](require-demo) requires a file, a JSON

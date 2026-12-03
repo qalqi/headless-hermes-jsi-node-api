@@ -51,6 +51,28 @@ static napi_value ext(napi_env env, napi_callback_info info) {
   return ab;
 }
 
+// ---- external buffer -------------------------------------------------------
+// napi_create_external_buffer over a heap buffer filled with 1..len, freed by its finalizer. Returns the buffer; the
+// demo sums its bytes.
+static napi_value extBuffer(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1] = {NULL};
+  int32_t len = 4;
+  if (napi_get_cb_info(env, info, &argc, argv, NULL, NULL) == napi_ok && argc >= 1) {
+    napi_get_value_int32(env, argv[0], &len);
+  }
+  if (len < 1) len = 1;
+  unsigned char *data = malloc((size_t)len);
+  if (data == NULL) return NULL;
+  for (int32_t i = 0; i < len; i++) data[i] = (unsigned char)(i + 1);
+  napi_value buf = NULL;
+  if (napi_create_external_buffer(env, (size_t)len, data, free_external, NULL, &buf) != napi_ok) {
+    free(data);
+    return NULL;
+  }
+  return buf;
+}
+
 // ---- thread-safe function (blocking, worker-driven) ------------------------
 typedef struct {
   napi_threadsafe_function tsfn;
@@ -251,6 +273,22 @@ static napi_value hook(napi_env env, napi_callback_info info) {
   return r;
 }
 
+// A hook added and then removed (napi_remove_env_cleanup_hook) must not run at teardown.
+static void removed_run(void *arg) {
+  (void)arg;
+  fprintf(stdout, "removed cleanup hook ran (it should not)\n");
+  fflush(stdout);
+}
+
+static napi_value hookRemoved(napi_env env, napi_callback_info info) {
+  (void)info;
+  napi_status st = napi_add_env_cleanup_hook(env, removed_run, NULL);
+  if (st == napi_ok) st = napi_remove_env_cleanup_hook(env, removed_run, NULL);
+  napi_value r;
+  napi_create_string_utf8(env, st == napi_ok ? "ok" : "err", NAPI_AUTO_LENGTH, &r);
+  return r;
+}
+
 NAPI_MODULE_INIT() {
   napi_value fn = NULL;
   napi_value r = NULL;
@@ -278,6 +316,12 @@ NAPI_MODULE_INIT() {
 
   napi_create_function(env, "hook", NAPI_AUTO_LENGTH, hook, NULL, &fn);
   napi_set_named_property(env, exports, "hook", fn);
+
+  napi_create_function(env, "hookRemoved", NAPI_AUTO_LENGTH, hookRemoved, NULL, &fn);
+  napi_set_named_property(env, exports, "hookRemoved", fn);
+
+  napi_create_function(env, "extBuffer", NAPI_AUTO_LENGTH, extBuffer, NULL, &fn);
+  napi_set_named_property(env, exports, "extBuffer", fn);
 
   (void)r;
   return exports;

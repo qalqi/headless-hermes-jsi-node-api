@@ -1,6 +1,8 @@
 ext bytes 8
+ext buffer 4 10
 tsfn sum 15
 finalized 0
 cleanup hook ok
+removed hook ok
 done
 cleanup hook ran

@@ -45,4 +45,46 @@ fi
 embed "$root/napi-host/prelude.js" "$work/prelude.js.inc"
 "$CXX" -std=c++17 -DNDEBUG -DNAPI_VERSION=10 "$root/napi-host/napi-host.cpp" -I"$h/include" -I"$work" "${exe_flags[@]}" "${link[@]}" -o "$work/napi-host"
 expect "napi-host built from the archive" napi-hello "$work/napi-host" "$root/napi-addons/hello/demo.js" "$work/hello.node"
+
+# find_package(headless_hermes): hermes-jsi-run on headless_hermes::hermesvm, napi-host on headless_hermes::napi and
+# the hello addon on headless_hermes::addon, configured from nothing but the archive's lib/cmake.
+if command -v cmake >/dev/null; then
+  proj="$work/cmake-project"; mkdir -p "$proj"
+  cat > "$proj/CMakeLists.txt" <<CML
+cmake_minimum_required(VERSION 3.22)
+project(uses_headless_hermes C CXX)
+find_package(headless_hermes CONFIG REQUIRED)
+add_executable(hermes-jsi-run "$root/jsi-run/jsi-run.cpp")
+target_include_directories(hermes-jsi-run PRIVATE "$work")
+target_link_libraries(hermes-jsi-run PRIVATE headless_hermes::hermesvm)
+set_target_properties(hermes-jsi-run PROPERTIES BUILD_RPATH "\${headless_hermes_LIB_DIR}")
+add_executable(napi-host "$root/napi-host/napi-host.cpp")
+target_include_directories(napi-host PRIVATE "$work")
+target_link_libraries(napi-host PRIVATE headless_hermes::napi)
+add_library(hello MODULE "$root/napi-addons/hello/hello.c")
+set_target_properties(hello PROPERTIES PREFIX "" SUFFIX ".node")
+target_link_libraries(hello PRIVATE headless_hermes::addon)
+CML
+  cmake -S "$proj" -B "$proj/build" -DCMAKE_PREFIX_PATH="$h" -DCMAKE_BUILD_TYPE=Release > /dev/null
+  cmake --build "$proj/build" > /dev/null
+  expect "find_package: hermes-jsi-run" jsi-run "$proj/build/hermes-jsi-run" "$root/jsi-run/example/demo.js" "$work/libworker.$so"
+  expect "find_package: napi-host + addon" napi-hello "$proj/build/napi-host" "$root/napi-addons/hello/demo.js" "$proj/build/hello.node"
+fi
+
+# pkg-config: the C++ embedding example of the npm README, flags from lib/pkgconfig only.
+if command -v pkg-config >/dev/null; then
+  cat > "$work/twice.cpp" <<'CPP'
+#include <hermes/hermes.h>
+#include <iostream>
+using namespace facebook;
+int main() {
+  auto rt = facebook::hermes::makeHermesRuntime();
+  auto r = rt->evaluateJavaScript(std::make_shared<jsi::StringBuffer>("[1, 2, 3].map(x => x * 2).join()"), "main.js");
+  std::cout << r.getString(*rt).utf8(*rt) << std::endl;
+}
+CPP
+  # shellcheck disable=SC2046
+  "$CXX" "$work/twice.cpp" $(PKG_CONFIG_PATH="$h/lib/pkgconfig" pkg-config --cflags --libs headless-hermes) -o "$work/twice"
+  if [ "$("$work/twice")" = "2,4,6" ]; then echo "ok    pkg-config"; else echo "FAIL  pkg-config"; failed=1; fi
+fi
 exit $failed

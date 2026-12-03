@@ -63,6 +63,8 @@ Built by:      headless-hermes-jsi-node-api scripts/build-hermes.sh and scripts/
 Hermes is licensed under MIT (LICENSE-hermes); the packaging scripts under Apache-2.0 (LICENSE).
 INFO
 
+"$root/scripts/package-config.sh" "$out" "$os-$arch"
+
 tar -C "$dist" -czf "$dist/$name.tar.gz" "$name"
 ( cd "$dist" && if command -v sha256sum >/dev/null; then sha256sum "$name.tar.gz"; else shasum -a 256 "$name.tar.gz"; fi > "$name.tar.gz.sha256" )
 echo "$dist/$name.tar.gz"

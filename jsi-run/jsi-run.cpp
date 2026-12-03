@@ -1,11 +1,12 @@
 // hermes-jsi-run: run a script on Hermes with native JSI libraries loaded into the runtime, timers, `console`, and an
 // event loop that native code on other threads can post back to (headless_hermes.h).
 //
-//   hermes-jsi-run <script.js> [<library> ...]
+//   hermes-jsi-run [--json | --json=<file>] <script.js> [<library> ...]
 //
 // Each library exports `headless_hermes_register(jsi::Runtime &, const headless_hermes_host *)` or
 // `registerNatives(jsi::Runtime &)`; both are called, in the order given, before the script runs. The process exits
-// when no timers, posted tasks or refs remain: 0, or 1 after printing an uncaught exception to stderr.
+// when no timers, posted tasks or refs remain: 0; 1 after an uncaught exception; 2 when the host fails (arguments, a
+// script that can't be read, a library that doesn't load). --json: common/run_report.h.
 //
 // Started from tmikov/hermes-jsi-demos' evloop and hf-runner (public domain); licensed under the Apache License 2.0.
 
@@ -27,6 +28,8 @@
 #endif
 
 #include <hermes/hermes.h>
+
+#include "../common/run_report.h"
 
 #include "headless_hermes.h"
 
@@ -78,7 +81,8 @@ static bool loadLibrary(jsi::Runtime &rt, const char *path) {
 #ifndef _WIN32
   void *lib = dlopen(path, RTLD_NOW | RTLD_LOCAL);
   if (!lib) {
-    std::cerr << "hermes-jsi-run: cannot load " << path << ": " << dlerror() << std::endl;
+    headless_hermes::report().error(headless_hermes::RunError::Host,
+        std::string("hermes-jsi-run: cannot load ") + path + ": " + dlerror());
     return false;
   }
   if (auto f = reinterpret_cast<RegisterHost>(dlsym(lib, "headless_hermes_register"))) {
@@ -89,24 +93,28 @@ static bool loadLibrary(jsi::Runtime &rt, const char *path) {
     f(rt);
     return true;
   }
-  std::cerr << "hermes-jsi-run: " << path << " exports neither headless_hermes_register nor registerNatives" << std::endl;
+  headless_hermes::report().error(headless_hermes::RunError::Host,
+      std::string("hermes-jsi-run: ") + path + " exports neither headless_hermes_register nor registerNatives");
   return false;
 #else
-  std::cerr << "hermes-jsi-run: loading libraries isn't supported on Windows yet" << std::endl;
+  headless_hermes::report().error(headless_hermes::RunError::Host,
+      "hermes-jsi-run: loading libraries isn't supported on Windows yet");
   return false;
 #endif
 }
 
 int main(int argc, char **argv) {
-  if (argc < 2) {
-    std::cerr << "usage: " << argv[0] << " <script.js> [<library> ...]" << std::endl;
-    return 2;
+  using headless_hermes::report;
+  using headless_hermes::RunError;
+  if (!report().takeOptions(argc, argv) || argc < 2) {
+    report().error(RunError::Host, std::string("usage: ") + argv[0] + " [--json | --json=<file>] <script.js> [<library> ...]");
+    return report().finish();
   }
   const char *script = argv[1];
   auto code = readFile(script);
   if (!code) {
-    std::cerr << "hermes-jsi-run: cannot read " << script << std::endl;
-    return 2;
+    report().error(RunError::Host, std::string("hermes-jsi-run: cannot read ") + script);
+    return report().finish();
   }
 
   auto config = ::hermes::vm::RuntimeConfig::Builder().withMicrotaskQueue(true).build();
@@ -137,7 +145,7 @@ int main(int argc, char **argv) {
     run.call(rt, nowMs());
 
     for (int i = 2; i < argc; i++)
-      if (!loadLibrary(rt, argv[i])) return 1;
+      if (!loadLibrary(rt, argv[i])) return report().finish();
 
     rt.evaluateJavaScript(std::make_shared<jsi::StringBuffer>(std::move(*code)), script);
     rt.drainMicrotasks();
@@ -179,13 +187,11 @@ int main(int argc, char **argv) {
     }
   } catch (jsi::JSError &e) {
     fflush(stdout);
-    std::cerr << "Uncaught " << e.getStack() << std::endl;
-    return 1;
+    report().error(RunError::JS, "Uncaught " + e.getStack());
   } catch (jsi::JSIException &e) {
     fflush(stdout);
-    std::cerr << "hermes-jsi-run: " << e.what() << std::endl;
-    return 1;
+    report().error(RunError::Host, std::string("hermes-jsi-run: ") + e.what());
   }
   fflush(stdout);
-  return 0;
+  return report().finish();
 }
