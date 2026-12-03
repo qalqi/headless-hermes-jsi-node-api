@@ -1,0 +1,71 @@
+name: android
+
+# napi-host and hermes-jsi-run for Android arm64 (bionic), cross-built with the NDK, packaged with the C addon examples
+# as android-arm64-hermes-<commit12>.tar.gz (a release asset, not an npm package). Runs on a phone with adb push and
+# adb shell (scripts/android-run-examples.sh); CI can only build it.
+on:
+  workflow_dispatch:
+  workflow_call:
+  pull_request:
+    paths:
+      - .github/workflows/android.yml
+      - scripts/build-android.sh
+      - scripts/android-run-examples.sh
+
+permissions:
+  contents: read
+
+jobs:
+  android-arm64:
+    runs-on: ubuntu-latest
+    env:
+      HERMES_SRC_DIR: ${{ github.workspace }}/.hermes/src
+      HERMES_BUILD_DIR: ${{ github.workspace }}/.hermes/build
+      NDK_VERSION: 27.2.12479018
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Tools and the NDK (pinned)
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ninja-build
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK=$ANDROID_SDK_ROOT/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          # The NDK is unpacked anew on every run, so its headers would look newer than the cached objects and ninja
+          # would rebuild all of Hermes. One fixed, old timestamp keeps the restored build up to date.
+          find "$ANDROID_SDK_ROOT/ndk/$NDK_VERSION" -exec touch -h -d 2000-01-01T00:00:00Z {} +
+
+      # The host Hermes is the same build build.yml makes and caches (same path and key): restore it, read-only.
+      - name: Restore the host Hermes build (build.yml's cache)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .hermes
+          key: hermes-${{ runner.os }}-${{ hashFiles('HERMES_COMMIT', 'scripts/build-hermes.sh') }}
+
+      # The Android build directory: the newest one for this Hermes and NDK, saved after every run, failed ones too,
+      # so a later fix rebuilds only what changed (ninja is incremental).
+      - name: Restore the Android Hermes build
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .hermes/build-android-arm64
+          key: hermes-android-arm64-${{ runner.os }}-${{ hashFiles('HERMES_COMMIT') }}-ndk${{ env.NDK_VERSION }}-${{ github.run_id }}
+          restore-keys: hermes-android-arm64-${{ runner.os }}-${{ hashFiles('HERMES_COMMIT') }}-ndk${{ env.NDK_VERSION }}-
+
+      - name: Build Hermes for the host (its compiler is used by the cross build; skipped when restored)
+        run: scripts/build-hermes.sh
+
+      - name: Cross-build for Android arm64 and package
+        run: scripts/build-android.sh
+
+      - name: Save the Android Hermes build
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .hermes/build-android-arm64
+          key: hermes-android-arm64-${{ runner.os }}-${{ hashFiles('HERMES_COMMIT') }}-ndk${{ env.NDK_VERSION }}-${{ github.run_id }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-arm64
+          path: |
+            dist/android-arm64-*.tar.gz
+            dist/android-arm64-*.tar.gz.sha256
