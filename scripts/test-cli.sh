@@ -28,4 +28,7 @@ for host in "$out/jsi-run/hermes-jsi-run" "$out/napi-host/napi-host"; do
   expect 1 '{"ok":false,"exitCode":1,"error":{"kind":"js","message":"' "$host" --json throw.js
   expect 2 '{"ok":false,"exitCode":2,"error":{"kind":"host","message":"' "$host" --json missing.js
 done
+# process.exitCode (napi-host, which has Node's process object).
+expect 3 - "$out/napi-host/napi-host" exit-code.js
+expect 3 '{"ok":true,"exitCode":3}' "$out/napi-host/napi-host" --json exit-code.js
 exit $failed
