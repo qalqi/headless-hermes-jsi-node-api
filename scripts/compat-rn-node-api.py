@@ -66,7 +66,7 @@ KNOWN = {
                 "(hermes_napi_cleanup_tsfns) calls the finalizer, which joins the producer, without first closing the "
                 "function and waking the blocked call, so the run hangs. Reproduced with Hermes alone and no event loop; Node "
                 "closes the function first (the blocked call returns napi_closing and the join returns)",
-        "repro": "repro/tsfn-teardown", "upstreamIssue": None,
+        "repro": "repro/tsfn-teardown", "upstreamIssue": "https://github.com/meta/hermes/issues/2364",
         "workaround": "the same test without testRefUnref (next row) matches Node", "retestOn": "pin-bump",
         "timeoutSeconds": 30},
 }

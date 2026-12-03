@@ -1,5 +1,8 @@
 # tsfn-teardown: Hermes' env teardown hangs on a producer blocked on a full queue
 
+Reported upstream: [meta/hermes#2364](https://github.com/meta/hermes/issues/2364) (open). Re-test on every Hermes pin
+bump: `scripts/repro-tsfn-teardown.sh` exits 1 once it no longer reproduces.
+
 A thread-safe function with a queue of one, a producer thread that calls it in blocking mode, and a finalizer that
 joins the producer: the shape of Node's and react-native-node-api's threadsafe-function tests. The env is torn down
 while the producer is blocked (in `main.cpp` nothing drains the queue; in napi-host the loop ends because the
