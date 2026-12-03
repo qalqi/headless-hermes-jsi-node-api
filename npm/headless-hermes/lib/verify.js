@@ -6,7 +6,7 @@
 // stdout comparison.
 //
 // {
-//   "engine": { "hermesCommit": "64d47e22", "bytecode": 98, "rnLine": "0.8x" },   // provenance the manifest was cut against
+//   "engine": { "hermesCommit": "64d47e223980", "bytecode": 100 },   // the build the golden files were cut on
 //   "tests": [
 //     { "script": "test/parity.js", "addon": "build/Release/mylib.node", "args": [], "expected": "test/golden/parity.txt" }
 //   ]
@@ -14,6 +14,7 @@
 //
 // replay() runs every test through the installed napi-host, compares stdout to `expected`,
 // and (optionally) checks the engine pin. Exit status: 0 all pass, 1 any fail / host error.
+// A manifest with no tests yet (as `headless-hermes init` writes it) passes, with a note.
 
 const fs = require('fs');
 const path = require('path');
@@ -24,8 +25,8 @@ function hh() {
   catch { return require(path.join(__dirname, '..', 'index.js')); }
 }
 
-// The napi-host binary: env override first (CI points it at a freshly built host), then the
-// installed platform package. This is the seam that lets --verify run against either.
+// The napi-host binary: env override first (CI points it at a freshly built host, and then gives
+// its Hermes commit in HH_HERMES_COMMIT), then the installed platform package.
 function napiHostBin() {
   if (process.env.HH_NAPI_HOST) return process.env.HH_NAPI_HOST;
   return hh().bin('napi-host');
@@ -36,7 +37,7 @@ function loadManifest(p) {
   const abs = path.resolve(p);
   if (!fs.existsSync(abs)) throw new Error(`manifest not found: ${abs}`);
   const m = JSON.parse(fs.readFileSync(abs, 'utf8'));
-  if (!Array.isArray(m.tests) || !m.tests.length) {
+  if (!Array.isArray(m.tests)) {
     throw new Error(`manifest ${abs} has no "tests" array`);
   }
   return m;
@@ -47,8 +48,13 @@ function runTest(t, baseDir) {
   const bin = napiHostBin();
   const args = [t.script, ...(t.addon ? [t.addon] : [])];
   if (t.args && t.args.length) args.push('--', ...t.args);
-  const r = spawnSync(bin, args, { encoding: 'utf8', timeout: 120000, cwd: baseDir });
-  if (r.error) return { ok: false, reason: `napi-host failed to start: ${r.error.message}`, exitCode: 2 };
+  const timeoutMs = t.timeoutMs || 120000;
+  const r = spawnSync(bin, args, { encoding: 'utf8', timeout: timeoutMs, cwd: baseDir });
+  if (r.error && r.error.code === 'ETIMEDOUT') {
+    return { ok: false, reason: `timed out after ${timeoutMs / 1000} s (set "timeoutMs" on the test to change it)`,
+             exitCode: null, stdout: r.stdout || '', stderr: r.stderr || '' };
+  }
+  if (r.error) return { ok: false, reason: `napi-host failed to start (${bin}): ${r.error.message}`, exitCode: 2 };
 
   let ok = r.status === 0;
   let reason = '';
@@ -72,11 +78,14 @@ function runTest(t, baseDir) {
 function enginePin(manifest, baseDir) {
   const want = manifest.engine && manifest.engine.hermesCommit;
   if (!want) return { ok: true, note: 'no engine pin in manifest' };
-  let info = {};
-  try { info = hh().buildInfo(); } catch (e) { return { ok: false, note: e.message }; }
-  const have = (info.hermes && info.hermes.commit || '').slice(0, 12);
-  const ok = have.slice(0, want.length) === want || want.slice(0, 12) === have;
-  return { ok, note: `manifest wants hermes ${want}; installed build is ${have || 'unknown'}` };
+  let have = process.env.HH_NAPI_HOST ? (process.env.HH_HERMES_COMMIT || '') : '';
+  if (!have) {
+    try { const info = hh().buildInfo(); have = (info.hermes && info.hermes.commit) || ''; }
+    catch (e) { return { ok: false, note: `manifest wants hermes ${want}; the build's commit is unknown: ${e.message}` }; }
+  }
+  const n = Math.min(want.length, have.length);
+  const ok = n >= 7 && want.slice(0, n) === have.slice(0, n);
+  return { ok, note: `manifest wants hermes ${want}; the build is ${have ? have.slice(0, 12) : 'unknown'}` };
 }
 
 function replay(manifestPath, baseDir) {
@@ -85,7 +94,9 @@ function replay(manifestPath, baseDir) {
   const results = m.tests.map((t) => ({ name: t.script, ...runTest(t, cwd) }));
   const pin = enginePin(m, cwd);
   const allOk = pin.ok && results.every((r) => r.ok);
-  return { ok: allOk, engine: pin, tests: results };
+  const note = m.tests.length ? undefined
+    : 'no tests yet: ask your agent to verify the addon, or add {script, addon, expected} entries';
+  return { ok: allOk, engine: pin, tests: results, note };
 }
 
 module.exports = { loadManifest, replay, runTest, enginePin };

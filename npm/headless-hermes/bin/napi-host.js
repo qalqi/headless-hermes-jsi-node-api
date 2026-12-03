@@ -25,10 +25,11 @@ if (args[0] === '--verify') {
     process.exit(2);
   }
   if (process.argv.includes('--json')) {
-    console.log(JSON.stringify({ ok: report.ok, engine: report.engine, tests: report.tests }, null, 1));
+    console.log(JSON.stringify({ ok: report.ok, engine: report.engine, tests: report.tests, note: report.note }, null, 1));
   } else {
     const pin = report.engine;
     console.log(`${pin.ok ? 'ok ' : 'FAIL'} engine  ${pin.note}`);
+    if (report.note) console.log(`ok   ${report.note}`);
     for (const t of report.tests) {
       console.log(`${t.ok ? 'ok ' : 'FAIL'} ${t.name}`);
       if (!t.ok && t.reason) console.log(`     ${t.reason.split('\n').join('\n     ')}`);

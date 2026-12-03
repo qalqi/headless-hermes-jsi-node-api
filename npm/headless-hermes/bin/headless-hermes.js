@@ -2,12 +2,13 @@
 'use strict';
 // headless-hermes <doctor|init|mcp> [options]
 //
-// doctor [--json] [<project dir>]   Is this machine's prebuilt Hermes installed and working, and does it match
+// doctor [--json] [<project dir>]   (or --dir <project dir>) Is this machine's prebuilt Hermes installed and working, and does it match
 //                                    the React Native project? (checks platform pkg, tools, provenance, RN, bytecode,
 //                                    Node-API versions). Exits 1 on a failed check; warnings don't fail.
-// init [--dir <project dir>]        Scaffold the agent integration into a project: the MCP server registration,
-//                                    the two skills (verify, port), an AGENTS.md snippet, a starter .headless/verify.json
-//                                    and the CI workflow that replays it. No build; it only writes files.
+// init [<project dir>]              (or --dir <project dir>) Scaffold the agent integration into a project: the MCP
+//                                    server registration, the two skills (.claude/skills/headless-hermes-{verify,port}),
+//                                    an AGENTS.md, a starter .headless/verify.json and the CI workflow that replays it.
+//                                    No build; it only writes files, and never overwrites one that exists.
 // mcp                               Start the headless-hermes MCP server on stdio (JSON-RPC). Used by MCP clients.
 
 const fs = require('fs');
@@ -24,6 +25,11 @@ function optValue(name, def) {
   const i = args.indexOf(name);
   return i !== -1 && args[i + 1] && !args[i + 1].startsWith('-') ? args[i + 1] : def;
 }
+// The project dir: --dir <dir>, or the first argument that isn't an option (as doctor took it in 0.2.1).
+function projectArg() {
+  const i = args.indexOf('--dir');
+  return optValue('--dir', null) || args.find((a, j) => !a.startsWith('-') && (i === -1 || j !== i + 1)) || '.';
+}
 
 if (command === 'mcp') {
   // Run the MCP server in-process (stdio JSON-RPC).
@@ -32,7 +38,7 @@ if (command === 'mcp') {
 }
 
 if (command === 'init') {
-  runInit(optValue('--dir', '.'));
+  runInit(projectArg());
   return;
 }
 
@@ -41,7 +47,7 @@ if (command !== 'doctor') {
   process.exit(2);
 }
 
-const projectDir = path.resolve(optValue('--dir', '.'));
+const projectDir = path.resolve(projectArg());
 
 // ---------------------------------------------------------------------------
 // init: scaffold the agent integration into a project (templates live in the
@@ -61,25 +67,26 @@ function runInit(targetDir) {
     build = hh.buildInfo();
     build.version = build.version || require('../package.json').version;
     build.hermesCommit = (build.hermes && build.hermes.commit || '').slice(0, 12);
+    build.bytecode = (build.hermes && build.hermes.bytecodeVersion) || null;
   } catch (e) {
-    build = { version: require('../package.json').version, hermesCommit: 'unknown' };
+    build = { version: require('../package.json').version, hermesCommit: '', bytecode: null };
   }
   const values = {
     '{{NAPI_HOST_VERSION}}': build.version,
-    '{{HERMES_COMMIT}}': build.hermesCommit,
+    '{{HERMES_COMMIT}}': build.hermesCommit || '(not installed on this machine)',
     '{{NODE_API_VERSION}}': String(NODE_API_VERSION),
   };
 
   const out = [];
+  const kept = [];
   const copyTree = (srcDir, dstDir) => {
     fs.mkdirSync(dstDir, { recursive: true });
     for (const e of fs.readdirSync(srcDir, { withFileTypes: true })) {
       const s = path.join(srcDir, e.name);
       const d = path.join(dstDir, e.name);
       if (e.isDirectory()) { copyTree(s, d); continue; }
-      let text = fs.readFileSync(s, 'utf8');
-      for (const [k, v] of Object.entries(values)) text = text.split(k).join(v);
-      fs.writeFileSync(d, text);
+      if (fs.existsSync(d)) { kept.push(path.relative(target, d)); continue; }
+      fs.writeFileSync(d, fill(s));
       out.push(path.relative(target, d));
     }
   };
@@ -89,14 +96,15 @@ function runInit(targetDir) {
   copyTree(path.join(tpl, 'github'), path.join(target, '.github'));
   const writeIfAbsent = (rel, content) => {
     const p = path.join(target, rel);
-    if (!fs.existsSync(p)) { fs.writeFileSync(p, content); out.push(rel); }
+    if (!fs.existsSync(p)) { fs.writeFileSync(p, content); out.push(rel); } else kept.push(rel);
   };
   writeIfAbsent('AGENTS.md', fill(path.join(tpl, 'AGENTS.md')));
   writeIfAbsent('.mcp.json', fill(path.join(tpl, '.mcp.json')));
 
-  // Starter manifest, stamped with this build's provenance.
+  // Starter manifest, pinned to this build when its provenance is known. No tests yet: --verify passes with a note
+  // until the agent (or you) adds them.
   const manifest = {
-    engine: { hermesCommit: build.hermesCommit, rnLine: build.rnLine || null },
+    engine: build.hermesCommit ? { hermesCommit: build.hermesCommit, bytecode: build.bytecode } : {},
     tests: [],
   };
   const manifestPath = path.join(target, '.headless', 'verify.json');
@@ -104,7 +112,7 @@ function runInit(targetDir) {
     fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
     fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
     out.push('.headless/verify.json');
-  }
+  } else kept.push('.headless/verify.json');
 
   function fill(p) {
     let t = fs.readFileSync(p, 'utf8');
@@ -114,6 +122,7 @@ function runInit(targetDir) {
 
   console.log(`init: wrote ${out.length} file(s) under ${target}`);
   for (const f of out) console.log(`  + ${f}`);
+  for (const f of kept) console.log(`  = ${f} (exists, kept)`);
   console.log('\nAsk your agent: "verify my native module on Hermes", or "port my JSI module to Node-API".');
   console.log('Then run it in CI with:  npx napi-host --verify .headless/verify.json');
   process.exit(0);
@@ -159,6 +168,7 @@ function findFile(dir, name, depth = 4) {
       if (found) return found;
     }
   }
+  return null;
 }
 
 // 1. This machine's prebuilt.

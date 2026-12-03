@@ -12,13 +12,13 @@ through the headless-hermes MCP server.
 - `hermes_run` — run JS on Hermes.
 - `napi_run` — load a `.node` + test on napi-host.
 - `napi_conformance` — the 155-function Node-API catalog + known differences.
-- `build_info` — engine commit / bytecode / N-API / RN line.
+- `build_info` — engine commit / the bytecode version its `hermesc` writes / N-API.
 - `manifest_write` — update `.headless/verify.json`.
 
 ## The two workflows
-- **verify** (`.claude/skills/verify.md`): prove the addon runs on Hermes; leave
+- **verify** (`.claude/skills/headless-hermes-verify/`): prove the addon runs on Hermes; leave
   a replayable manifest. No porting.
-- **port** (`.claude/skills/port.md`): add a Node-API skin to a JSI module,
+- **port** (`.claude/skills/headless-hermes-port/`): add a Node-API skin to a JSI module,
   additive only, proven by golden-output parity between `hermes-jsi-run` and
   `napi-host`.
 
