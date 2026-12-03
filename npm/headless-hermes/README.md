@@ -171,7 +171,7 @@ The host runs the event loop addons need, and they behave as on Node:
 example in the repository prints the same output on `napi-host` as on Node.
 
 <!-- facts:sanitizers -->
-Memory-checked in CI (the `napi-asan` workflow): the C addon examples (`napi-addons/async`, `napi-addons/lifecycle`) and their stress variants run under AddressSanitizer/LeakSanitizer and Valgrind. `napi-host` and its C addons are instrumented; the pinned Hermes is whole-archived in and uninstrumented, so a gate fails only when a leak points at this project's source (not the engine's GC heap).
+Memory-checked in CI (the `napi-asan` workflow): the C addon examples (the C addon examples) and their stress variants run under AddressSanitizer/LeakSanitizer and Valgrind. `napi-host` and its C addons are instrumented; the pinned Hermes is whole-archived in and uninstrumented, so a gate fails only when a leak points at this project's source (not the engine's GC heap).
 <!-- /facts:sanitizers -->
 
 <!-- facts:conformance -->
