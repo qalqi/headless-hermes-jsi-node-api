@@ -15,6 +15,9 @@
 //                                    for the multi-engine claim. --badge writes the generated shields.io JSON + SVG +
 //                                    markdown under <manifest dir>/badge/ (a failing engine can never yield a green badge).
 // mcp                               Start the headless-hermes MCP server on stdio (JSON-RPC). Used by MCP clients.
+// host [--engine e] [--api a] [--dry-run] <script> [<module> ...] [-- <args>]   Run a script on one engine (hermes,
+//                                    node, bun, deno, electron; default hermes) with modules written against one API
+//                                    (napi, wasm, jsi, nitro; default napi). `host --list` prints which pairs run.
 
 const fs = require('fs');
 const path = require('path');
@@ -52,9 +55,57 @@ if (command === 'verify') {
   return;
 }
 
+if (command === 'host') {
+  runHost();
+  return;
+}
+
 if (command !== 'doctor') {
-  console.error('usage: headless-hermes <doctor [--json] [<project dir>] | init [--dir <project dir>] | verify [manifest] [--engine e1,e2] [--json] [--badge] | mcp>');
+  console.error('usage: headless-hermes <doctor [--json] [<project dir>] | init [--dir <project dir>] | verify [manifest] [--engine e1,e2] [--json] [--badge] | host [--engine e] [--api a] <script> [<module> ...] [-- <args>] | mcp>');
   process.exit(2);
+}
+
+// ---------------------------------------------------------------------------
+// host: one script on one engine, with modules written against one API (lib/host.js).
+// ---------------------------------------------------------------------------
+function runHost() {
+  const host = require(path.join(__dirname, '..', 'lib', 'host.js'));
+  const dash = args.indexOf('--');
+  const own = dash === -1 ? args : args.slice(0, dash);
+  const scriptArgs = dash === -1 ? [] : args.slice(dash + 1);
+  const opt = (name, def) => { const i = own.indexOf(name); return i !== -1 && own[i + 1] ? own[i + 1] : def; };
+  const valueAt = new Set(['--engine', '--api'].map((n) => own.indexOf(n) + 1).filter((i) => i > 0));
+  const positional = own.filter((a, i) => !a.startsWith('--') && !valueAt.has(i));
+
+  if (own.includes('--list')) {
+    for (const engine of host.ENGINES) {
+      for (const api of host.APIS) {
+        const why = host.unsupported(engine, api);
+        const what = engine === 'hermes' && !why ? host.HERMES_HOST[api] : api === 'wasm' ? `${engine} (emnapi)` : engine;
+        console.log(`${engine.padEnd(9)} ${api.padEnd(6)} ${why ? `no: ${why}` : what}`);
+      }
+    }
+    return;
+  }
+  const cell = { engine: opt('--engine', 'hermes'), api: opt('--api', 'napi'), script: positional[0], modules: positional.slice(1), args: scriptArgs };
+  let cmd;
+  try { cmd = host.hostCommand(hh, cell); }
+  catch (e) { cmd = { error: e.message }; }
+  if (cmd.error) {
+    console.error(`host: ${cmd.error}`);
+    process.exit(2);
+  }
+  if (own.includes('--dry-run')) {
+    const envNote = ['HH_ADDONS', 'HH_WASM_ADDONS', 'ELECTRON_RUN_AS_NODE'].filter((k) => cmd.env[k] && cmd.env[k] !== process.env[k]).map((k) => `${k}=${cmd.env[k]} `).join('');
+    console.log(`${envNote}${[cmd.bin, ...cmd.args].join(' ')}`);
+    return;
+  }
+  const r = spawnSync(cmd.bin, cmd.args, { stdio: 'inherit', env: cmd.env });
+  if (r.error) {
+    console.error(r.error.code === 'ENOENT' ? `host: ${cmd.name} not found (${cmd.bin})` : `host: ${r.error.message}`);
+    process.exit(2);
+  }
+  process.exit(r.status === null ? 1 : r.status);
 }
 
 // ---------------------------------------------------------------------------

@@ -51,6 +51,43 @@ today (0.2.1 targets React Native 0.75 and pins `wasm2c` 1.0.36; no change since
 Polygen is updated. Until then, the Node-API addons' wasm builds (emnapi) run on Node, Bun and Deno: the `wasm-*`
 rows of the engine table under [Node.js addons, on Hermes](#nodejs-addons-on-hermes).
 
+### One command: `headless-hermes host`
+
+`--api` is what the module is written against; `--engine` defaults to `hermes`. Node, Bun, Deno and Electron are
+the reference engines: they have Node-API of their own, so the same addon and script run there too, to tell a
+Hermes difference from a bug in your addon.
+
+```console
+$ npx headless-hermes host --api napi demo.js ./hello.node
+hello from Node-API
+add(10, 32) = 42
+$ npx headless-hermes host --engine bun --api napi demo.js ./hello.node
+hello from Node-API
+add(10, 32) = 42
+$ npx headless-hermes host --api jsi demo.js ./libworker.so
+add(2, 3) = 5
+script done; the loop keeps running while work is pending
+microtask before any timer
+awaited { a: 2, b: 4 } [ 6 ] Uint8Array(2) [ 2, 4 ]
+double(21) resolved on another thread: 42
+timer after 50 ms
+$ npx headless-hermes host --engine node --api wasm demo.js ./async_addon.mjs
+1. calling asyncAdd(19, 23)
+2. asyncAdd resolved: 42
+3. thread ticks: 1,2,3,4
+4. done
+```
+
+`host --list` prints which pairs run; `--dry-run` prints the command instead of running it. Each pair is a host:
+
+| `--engine` \ `--api` | `napi` | `wasm` (emnapi) | `jsi` | `nitro` |
+|---|---|---|---|---|
+| `hermes` (default) | `hermes-napi-host` | `hermes-wasm-host`, planned | `hermes-jsi-host` | `hermes-nitro-host` |
+| `node`, `bun`, `deno` | the engine | the engine | — | — |
+| `electron` | the engine | — | — | — |
+
+JSI and Nitro exist only on React Native's engines, so they're Hermes-only here.
+
 The hosts are named `hermes-<api>-host` from 0.4.0. The names before (`napi-host`, `hermes-jsi-run`) keep working;
 0.3.0 and earlier ship only those.
 
