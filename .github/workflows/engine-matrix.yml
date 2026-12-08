@@ -27,7 +27,8 @@ env:
   ELECTRON_VERSION: "33.4.11"
   DENO_VERSION: "2.1.4"
   EMNAPI_VERSION: "1.11.3"
-  EMSDK_VERSION: "7.0.0"
+  # emnapi 1.11.3 (Jul 2026) uses getUnsharedTextDecoderView, which emsdk 7.0 removed; 6.0.4 is its contemporary.
+  EMSDK_VERSION: "6.0.4"
 
 jobs:
   # Build the three C addons once, against the published Node-API headers, into build/napi-addons/
