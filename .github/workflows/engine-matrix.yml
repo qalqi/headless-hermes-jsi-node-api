@@ -31,7 +31,7 @@ env:
   EMSDK_VERSION: "6.0.0"
 
 jobs:
-  # Build the three C addons once, against the published Node-API headers, into build/napi-addons/
+  # Build the three C addons and the napi-rs one once, against the published Node-API headers, into build/napi-addons/
   # (the same layout test.sh/CMake use), so every row loads the identical .node files.
   build-addons:
     runs-on: ubuntu-latest
@@ -45,7 +45,7 @@ jobs:
       - name: Install the published package (Node-API headers + prebuilt napi-host)
         run: npm i --no-audit --no-fund $HH_PKG
 
-      - name: Build the three C addons against the shipped headers
+      - name: Build the C addons (against the shipped headers) and the napi-rs addon
         run: |
           pkg="$(node -e 'console.log(require("path").dirname(require.resolve("@qalqi/headless-hermes-linux-x64/package.json")))')"
           echo "HH_PLATFORM_PKG_DIR=$pkg" >> "$GITHUB_ENV"
@@ -66,6 +66,7 @@ jobs:
           path: |
             build/napi-addons/
             build/wasm-addons/
+            !build/napi-addons/rust/target/
 
   # One engine per row: run the same manifest through it, restricted to that engine, and upload
   # its per-engine matrix JSON (a full matrix object with `order` = [this engine]).
@@ -86,6 +87,7 @@ jobs:
           - { name: wasm-node, engine: wasm-node, label: "wasm (emnapi) on Node 22", node-version: "22.23.2" }
           - { name: wasm-bun,  engine: wasm-bun,  label: "wasm (emnapi) on Bun",     node-version: "22.23.2" }
           - { name: wasm-deno, engine: wasm-deno, label: "wasm (emnapi) on Deno",    node-version: "22.23.2" }
+          - { name: wasm-electron, engine: wasm-electron, label: "wasm (emnapi) on Electron main", node-version: "24" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -110,7 +112,8 @@ jobs:
         run: |
           case "${{ matrix.engine }}" in
             node) : ;;          # provided by setup-node
-            electron)
+            electron|wasm-electron)
+                  if [ "${{ matrix.engine }}" = wasm-electron ]; then npm i --no-audit --no-fund "@emnapi/runtime@$EMNAPI_VERSION"; fi
                   npm i --no-audit --no-fund "electron@$ELECTRON_VERSION"
                   # The real binary, not the .bin wrapper (a Node script that spawns it as a child).
                   bin="$(node -e 'console.log(require("electron"))')"
@@ -138,7 +141,7 @@ jobs:
           # installed node_modules/.bin/electron, exported as HH_ELECTRON by the install step; the
           # orchestrator runs it headless with ELECTRON_RUN_AS_NODE=1 (main process only).
           case "${{ matrix.engine }}" in
-            electron) export HH_ELECTRON="$HH_ELECTRON" ;;
+            electron|wasm-electron) export HH_ELECTRON="$HH_ELECTRON" ;;
             bun) export HH_BUN="bun" ;;
             deno|wasm-deno) export HH_DENO="deno" ;;
             wasm-bun) export HH_BUN="bun" ;;

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Build the three C Node-API addons for the engine-matrix, against the Node-API headers the
+# Build the three C Node-API addons and the napi-rs one for the engine-matrix, against the Node-API headers the
 # published platform package ships (include/hermes/napi/node_api.h). This is the engine-agnostic
 # artifact: a .node compiled once, loaded unmodified by every N-API engine (Hermes' napi-host,
 # Node, Bun, Electron). No Hermes build is required — the headers come from the npm package.
 #
 #   scripts/engine-matrix-build.sh [HH_PLATFORM_PKG_DIR]
 #
-# Outputs build/napi-addons/{hello,async,lifecycle}/<name>.node (the same layout CMake/test.sh
+# Outputs build/napi-addons/{hello,async,lifecycle,rust}/<name>.node (the same layout CMake/test.sh
 # use, so the committed .headless/verify.json manifest resolves its addon paths on both).
 # Exits non-zero if any addon fails to build.
 set -euo pipefail
@@ -41,5 +41,14 @@ build hello.c     hello      hello
 build async.c     async      async_addon  -lpthread
 build lifecycle.c lifecycle  lifecycle    -lpthread
 
-echo "engine-matrix-build: 3 addons built into $out/napi-addons/"
+# The napi-rs addon: the same .node from Rust (Cargo.lock pins its crates).
+command -v cargo >/dev/null || { echo "engine-matrix-build: cargo not found (the napi-rs addon needs Rust)" >&2; exit 2; }
+mkdir -p "$out/napi-addons/rust"
+cargo build --release --locked --manifest-path "$root/napi-addons/rust/Cargo.toml" --target-dir "$out/napi-addons/rust/target" \
+  2> "$out/napi-addons/rust/rust_addon.build.log" \
+  || { echo "engine-matrix-build: FAILED rust/rust_addon"; cat "$out/napi-addons/rust/rust_addon.build.log"; exit 1; }
+cp "$out/napi-addons/rust/target/release/librust_addon.so" "$out/napi-addons/rust/rust_addon.node"
+echo "built $out/napi-addons/rust/rust_addon.node"
+
+echo "engine-matrix-build: 4 addons built into $out/napi-addons/ (three C, one napi-rs)"
 ls -1 "$out/napi-addons/"*/*.node

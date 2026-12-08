@@ -13,7 +13,7 @@
 //   bun      -> `bun  --preload <engines/preload.js> <script>`
 //   electron -> `ELECTRON_RUN_AS_NODE=1 electron --require <engines/preload.js> <script>`
 //   deno     -> `deno run -A <engines/deno-run.cjs> <script>` (Deno has no --require; the entry loads the preload)
-//   wasm-<h> -> host h (node, bun, deno) runs <engines/wasm-run.cjs> <script>: the addon built to wasm with emnapi
+//   wasm-<h> -> host h (node, bun, deno, electron) runs <engines/wasm-run.cjs> <script>: the addon built to wasm with emnapi
 //               (a test's `wasmAddon`); a test with no wasm build is pending on these rows
 //                (main process only; renderer / contextIsolation are out of scope)
 //
@@ -121,7 +121,7 @@ function foreignCommand(engine, script, { addons = [], wasmAddons = [], args: sc
     ? { HH_WASM_ADDONS: wasmAddons.join(path.delimiter) }
     : { HH_ADDONS: addons.join(path.delimiter) });
   if (engine === 'node' && gc) env.NODE_OPTIONS = `${env.NODE_OPTIONS || ''} --expose-gc`.trim();
-  if (engine === 'electron') env.ELECTRON_RUN_AS_NODE = '1';
+  if (host === 'electron') env.ELECTRON_RUN_AS_NODE = '1';
   return { bin, args, env };
 }
 
@@ -295,6 +295,6 @@ function svgMarkdown(matrix, clean, known, failed, pending, green) {
 
 module.exports = {
   foreignCommand,
-  SUPPORTED: ['hermes', 'node', 'bun', 'deno', 'electron', 'wasm-node', 'wasm-bun', 'wasm-deno'],
+  SUPPORTED: ['hermes', 'node', 'bun', 'deno', 'electron', 'wasm-node', 'wasm-bun', 'wasm-deno', 'wasm-electron'],
   testEngines, runMatrix, runOnEngine, badge, engineBin, engineVersion, knownDifferences: loadKnownDifferences,
 };

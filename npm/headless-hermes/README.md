@@ -51,7 +51,7 @@ today (0.2.1 targets React Native 0.75 and pins `wasm2c` 1.0.36; no change since
 will be built on `wasm2c` directly: the same generated C and JSI binding, compiled with the host headless and with
 the app on a phone.
 
-Today, wasm runs off Hermes: the Node-API addons' wasm builds (emnapi, threads included) run on Node, Bun and Deno,
+Today, wasm runs off Hermes: the Node-API addons' wasm builds (emnapi, threads included) run on Node, Bun, Deno and Electron,
 the `wasm-*` rows of the engine table under [Node.js addons, on Hermes](#nodejs-addons-on-hermes). On Hermes,
 `hermes-wasm-host` is planned.
 

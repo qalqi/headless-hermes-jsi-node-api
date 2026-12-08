@@ -48,7 +48,7 @@ const HOST_ENV = { napi: 'HH_NAPI_HOST', jsi: 'HH_JSI_HOST', nitro: 'HH_NITRO_HO
 const REPO = 'https://github.com/qalqi/headless-hermes-jsi-node-api';
 const HOW = {
   nitro: `build it from nitro-host/ (${REPO}/tree/main/nitro-host) and set HH_NITRO_HOST to the binary`,
-  wasm: 'planned: Hermes has no WebAssembly yet; hermes-wasm-host will be built on wasm2c. emnapi wasm builds run on --engine node, bun or deno',
+  wasm: 'planned: Hermes has no WebAssembly yet; hermes-wasm-host will be built on wasm2c. emnapi wasm builds run on --engine node, bun, deno or electron',
 };
 const key = () => `${process.platform}-${process.arch}`;
 
