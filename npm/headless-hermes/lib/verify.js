@@ -29,7 +29,7 @@ function hh() {
 // its Hermes commit in HH_HERMES_COMMIT), then the installed platform package.
 function napiHostBin() {
   if (process.env.HH_NAPI_HOST) return process.env.HH_NAPI_HOST;
-  return hh().bin('napi-host');
+  return hh().bin('hermes-napi-host');
 }
 
 function loadManifest(p) {

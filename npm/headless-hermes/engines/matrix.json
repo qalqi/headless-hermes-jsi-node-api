@@ -1,112 +1,5 @@
 {
-  "ok": true,
   "engines": {
-    "hermes": {
-      "rows": [
-        {
-          "name": "napi-addons/hello/demo.js",
-          "status": "pass",
-          "exitCode": 0,
-          "stdout": "hello from Node-API\nadd(10, 32) = 42\n",
-          "stderr": "",
-          "note": "",
-          "engines": [
-            "hermes",
-            "node",
-            "bun",
-            "electron"
-          ]
-        },
-        {
-          "name": "napi-addons/async/demo.js",
-          "status": "pass",
-          "exitCode": 0,
-          "stdout": "1. calling asyncAdd(19, 23)\n2. asyncAdd resolved: 42\n3. thread ticks: 1,2,3,4\n4. done\n",
-          "stderr": "",
-          "note": "",
-          "engines": [
-            "hermes",
-            "node",
-            "bun",
-            "electron"
-          ]
-        },
-        {
-          "name": "napi-addons/lifecycle/lifecycle.js",
-          "status": "pass",
-          "exitCode": 0,
-          "stdout": "ext bytes 8\next buffer 4 10\ntsfn sum 15\nfinalized 0\ncleanup hook ok\nremoved hook ok\ndone\ncleanup hook ran\n",
-          "stderr": "",
-          "note": "",
-          "engines": [
-            "hermes",
-            "node",
-            "bun",
-            "electron"
-          ]
-        }
-      ],
-      "tally": {
-        "pass": 3,
-        "knownDifference": 0,
-        "fail": 0,
-        "pending": 0,
-        "total": 3
-      }
-    },
-    "node": {
-      "rows": [
-        {
-          "name": "napi-addons/hello/demo.js",
-          "status": "pass",
-          "exitCode": 0,
-          "stdout": "hello from Node-API\nadd(10, 32) = 42\n",
-          "stderr": "",
-          "note": "",
-          "engines": [
-            "hermes",
-            "node",
-            "bun",
-            "electron"
-          ]
-        },
-        {
-          "name": "napi-addons/async/demo.js",
-          "status": "pass",
-          "exitCode": 0,
-          "stdout": "1. calling asyncAdd(19, 23)\n2. asyncAdd resolved: 42\n3. thread ticks: 1,2,3,4\n4. done\n",
-          "stderr": "",
-          "note": "",
-          "engines": [
-            "hermes",
-            "node",
-            "bun",
-            "electron"
-          ]
-        },
-        {
-          "name": "napi-addons/lifecycle/lifecycle.js",
-          "status": "pass",
-          "exitCode": 0,
-          "stdout": "ext bytes 8\next buffer 4 10\ntsfn sum 15\nfinalized 0\ncleanup hook ok\nremoved hook ok\ndone\ncleanup hook ran\n",
-          "stderr": "",
-          "note": "",
-          "engines": [
-            "hermes",
-            "node",
-            "bun",
-            "electron"
-          ]
-        }
-      ],
-      "tally": {
-        "pass": 3,
-        "knownDifference": 0,
-        "fail": 0,
-        "pending": 0,
-        "total": 3
-      }
-    },
     "bun": {
       "rows": [
         {
@@ -120,7 +13,11 @@
             "hermes",
             "node",
             "bun",
-            "electron"
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
           ]
         },
         {
@@ -134,7 +31,11 @@
             "hermes",
             "node",
             "bun",
-            "electron"
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
           ]
         },
         {
@@ -142,13 +43,17 @@
           "status": "known-difference",
           "exitCode": 1,
           "stdout": "",
-          "stderr": "12 | const log = globalThis.print || console.log;\n13 | \n14 | async function main() {\n15 |   // 1. external array buffer (napi_create_external_arraybuffer + finalize)\n16 |   const ab = L.ext(8);\n17 |   log(\"ext bytes\", ab.byteLength);\n                        ^\nTypeError: Receiver must be SharedArrayBuffer\n      at /home/x2/cloud/headless-hermes-jsi-node-api/napi-addons/lifecycle/lifecycle.js:17:20\n      at main (/home/x2/cloud/headless-hermes-jsi-node-api/napi-addons/lifecycle/lifecycle.js:14:23)\n      at /home/x2/cloud/headless-hermes-jsi-node-api/napi-addons/lifecycle/lifecycle.js:56:1\n\nBun v1.1.33 (Linux x64)\n",
+          "stderr": "12 | const log = globalThis.print || console.log;\n13 | \n14 | async function main() {\n15 |   // 1. external array buffer (napi_create_external_arraybuffer + finalize)\n16 |   const ab = L.ext(8);\n17 |   log(\"ext bytes\", ab.byteLength);\n                        ^\nTypeError: Receiver must be SharedArrayBuffer\n      at /home/runner/work/headless-hermes-jsi-node-api/headless-hermes-jsi-node-api/napi-addons/lifecycle/lifecycle.js:17:20\n      at main (/home/runner/work/headless-hermes-jsi-node-api/headless-hermes-jsi-node-api/napi-addons/lifecycle/lifecycle.js:14:23)\n      at /home/runner/work/headless-hermes-jsi-node-api/headless-hermes-jsi-node-api/napi-addons/lifecycle/lifecycle.js:56:1\n\nBun v1.1.33 (Linux x64)\n",
           "note": "bun-external-arraybuffer-is-shared",
           "engines": [
             "hermes",
             "node",
             "bun",
-            "electron"
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
           ]
         }
       ],
@@ -160,20 +65,414 @@
         "total": 3
       }
     },
-    "electron": {
+    "deno": {
       "rows": [
         {
           "name": "napi-addons/hello/demo.js",
-          "status": "pending",
-          "exitCode": null,
-          "stdout": "",
-          "stderr": "engine not found: electron",
-          "note": "electron binary 'electron' not available here",
+          "status": "pass",
+          "exitCode": 0,
+          "stdout": "hello from Node-API\nadd(10, 32) = 42\n",
+          "stderr": "",
+          "note": "",
           "engines": [
             "hermes",
             "node",
             "bun",
-            "electron"
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        },
+        {
+          "name": "napi-addons/async/demo.js",
+          "status": "pass",
+          "exitCode": 0,
+          "stdout": "1. calling asyncAdd(19, 23)\n2. asyncAdd resolved: 42\n3. thread ticks: 1,2,3,4\n4. done\n",
+          "stderr": "",
+          "note": "",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        },
+        {
+          "name": "napi-addons/lifecycle/lifecycle.js",
+          "status": "pass",
+          "exitCode": 0,
+          "stdout": "ext bytes 8\next buffer 4 10\ntsfn sum 15\nfinalized 0\ncleanup hook ok\nremoved hook ok\ndone\ncleanup hook ran\n",
+          "stderr": "",
+          "note": "",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        }
+      ],
+      "tally": {
+        "pass": 3,
+        "knownDifference": 0,
+        "fail": 0,
+        "pending": 0,
+        "total": 3
+      }
+    },
+    "electron": {
+      "rows": [
+        {
+          "name": "napi-addons/hello/demo.js",
+          "status": "pass",
+          "exitCode": 0,
+          "stdout": "hello from Node-API\nadd(10, 32) = 42\n",
+          "stderr": "",
+          "note": "",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        },
+        {
+          "name": "napi-addons/async/demo.js",
+          "status": "pass",
+          "exitCode": 0,
+          "stdout": "1. calling asyncAdd(19, 23)\n2. asyncAdd resolved: 42\n3. thread ticks: 1,2,3,4\n4. done\n",
+          "stderr": "",
+          "note": "",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        },
+        {
+          "name": "napi-addons/lifecycle/lifecycle.js",
+          "status": "known-difference",
+          "exitCode": 1,
+          "stdout": "",
+          "stderr": "/home/runner/work/headless-hermes-jsi-node-api/headless-hermes-jsi-node-api/napi-addons/lifecycle/lifecycle.js:16\n  const ab = L.ext(8);\n               ^\n\nError: napi_create_external_arraybuffer failed (status 22)\n    at main (/home/runner/work/headless-hermes-jsi-node-api/headless-hermes-jsi-node-api/napi-addons/lifecycle/lifecycle.js:16:16)\n    at Object.<anonymous> (/home/runner/work/headless-hermes-jsi-node-api/headless-hermes-jsi-node-api/napi-addons/lifecycle/lifecycle.js:56:1)\n    at Module._compile (node:internal/modules/cjs/loader:1484:14)\n    at Module._extensions..js (node:internal/modules/cjs/loader:1564:10)\n    at Module.load (node:internal/modules/cjs/loader:1295:32)\n    at Module._load (node:internal/modules/cjs/loader:1111:12)\n    at c._load (node:electron/js2c/node_init:2:16955)\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:188:12)\n    at node:internal/main/run_main_module:28:49\n\nNode.js v20.18.3\n",
+          "note": "electron-external-buffers-not-allowed",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        }
+      ],
+      "tally": {
+        "pass": 2,
+        "knownDifference": 1,
+        "fail": 0,
+        "pending": 0,
+        "total": 3
+      }
+    },
+    "hermes": {
+      "rows": [
+        {
+          "name": "napi-addons/hello/demo.js",
+          "status": "pass",
+          "exitCode": 0,
+          "stdout": "hello from Node-API\nadd(10, 32) = 42\n",
+          "stderr": "",
+          "note": "",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        },
+        {
+          "name": "napi-addons/async/demo.js",
+          "status": "pass",
+          "exitCode": 0,
+          "stdout": "1. calling asyncAdd(19, 23)\n2. asyncAdd resolved: 42\n3. thread ticks: 1,2,3,4\n4. done\n",
+          "stderr": "",
+          "note": "",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        },
+        {
+          "name": "napi-addons/lifecycle/lifecycle.js",
+          "status": "pass",
+          "exitCode": 0,
+          "stdout": "ext bytes 8\next buffer 4 10\ntsfn sum 15\nfinalized 0\ncleanup hook ok\nremoved hook ok\ndone\ncleanup hook ran\n",
+          "stderr": "",
+          "note": "",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        }
+      ],
+      "tally": {
+        "pass": 3,
+        "knownDifference": 0,
+        "fail": 0,
+        "pending": 0,
+        "total": 3
+      }
+    },
+    "node-20": {
+      "rows": [
+        {
+          "name": "napi-addons/hello/demo.js",
+          "status": "pass",
+          "exitCode": 0,
+          "stdout": "hello from Node-API\nadd(10, 32) = 42\n",
+          "stderr": "",
+          "note": "",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        },
+        {
+          "name": "napi-addons/async/demo.js",
+          "status": "pass",
+          "exitCode": 0,
+          "stdout": "1. calling asyncAdd(19, 23)\n2. asyncAdd resolved: 42\n3. thread ticks: 1,2,3,4\n4. done\n",
+          "stderr": "",
+          "note": "",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        },
+        {
+          "name": "napi-addons/lifecycle/lifecycle.js",
+          "status": "pass",
+          "exitCode": 0,
+          "stdout": "ext bytes 8\next buffer 4 10\ntsfn sum 15\nfinalized 0\ncleanup hook ok\nremoved hook ok\ndone\ncleanup hook ran\n",
+          "stderr": "",
+          "note": "",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        }
+      ],
+      "tally": {
+        "pass": 3,
+        "knownDifference": 0,
+        "fail": 0,
+        "pending": 0,
+        "total": 3
+      }
+    },
+    "node-22": {
+      "rows": [
+        {
+          "name": "napi-addons/hello/demo.js",
+          "status": "pass",
+          "exitCode": 0,
+          "stdout": "hello from Node-API\nadd(10, 32) = 42\n",
+          "stderr": "",
+          "note": "",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        },
+        {
+          "name": "napi-addons/async/demo.js",
+          "status": "pass",
+          "exitCode": 0,
+          "stdout": "1. calling asyncAdd(19, 23)\n2. asyncAdd resolved: 42\n3. thread ticks: 1,2,3,4\n4. done\n",
+          "stderr": "",
+          "note": "",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        },
+        {
+          "name": "napi-addons/lifecycle/lifecycle.js",
+          "status": "pass",
+          "exitCode": 0,
+          "stdout": "ext bytes 8\next buffer 4 10\ntsfn sum 15\nfinalized 0\ncleanup hook ok\nremoved hook ok\ndone\ncleanup hook ran\n",
+          "stderr": "",
+          "note": "",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        }
+      ],
+      "tally": {
+        "pass": 3,
+        "knownDifference": 0,
+        "fail": 0,
+        "pending": 0,
+        "total": 3
+      }
+    },
+    "node-24": {
+      "rows": [
+        {
+          "name": "napi-addons/hello/demo.js",
+          "status": "pass",
+          "exitCode": 0,
+          "stdout": "hello from Node-API\nadd(10, 32) = 42\n",
+          "stderr": "",
+          "note": "",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        },
+        {
+          "name": "napi-addons/async/demo.js",
+          "status": "pass",
+          "exitCode": 0,
+          "stdout": "1. calling asyncAdd(19, 23)\n2. asyncAdd resolved: 42\n3. thread ticks: 1,2,3,4\n4. done\n",
+          "stderr": "",
+          "note": "",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        },
+        {
+          "name": "napi-addons/lifecycle/lifecycle.js",
+          "status": "pass",
+          "exitCode": 0,
+          "stdout": "ext bytes 8\next buffer 4 10\ntsfn sum 15\nfinalized 0\ncleanup hook ok\nremoved hook ok\ndone\ncleanup hook ran\n",
+          "stderr": "",
+          "note": "",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        }
+      ],
+      "tally": {
+        "pass": 3,
+        "knownDifference": 0,
+        "fail": 0,
+        "pending": 0,
+        "total": 3
+      }
+    },
+    "wasm-bun": {
+      "rows": [
+        {
+          "name": "napi-addons/hello/demo.js",
+          "status": "pass",
+          "exitCode": 0,
+          "stdout": "hello from Node-API\nadd(10, 32) = 42\n",
+          "stderr": "",
+          "note": "",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
           ]
         },
         {
@@ -181,13 +480,17 @@
           "status": "pending",
           "exitCode": null,
           "stdout": "",
-          "stderr": "engine not found: electron",
-          "note": "electron binary 'electron' not available here",
+          "stderr": "",
+          "note": "uses pthreads and threadsafe functions: needs an emnapi wasm threads build",
           "engines": [
             "hermes",
             "node",
             "bun",
-            "electron"
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
           ]
         },
         {
@@ -195,45 +498,191 @@
           "status": "pending",
           "exitCode": null,
           "stdout": "",
-          "stderr": "engine not found: electron",
-          "note": "electron binary 'electron' not available here",
+          "stderr": "",
+          "note": "uses pthreads and threadsafe functions: needs an emnapi wasm threads build",
           "engines": [
             "hermes",
             "node",
             "bun",
-            "electron"
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
           ]
         }
       ],
       "tally": {
-        "pass": 0,
+        "pass": 1,
         "knownDifference": 0,
         "fail": 0,
-        "pending": 3,
+        "pending": 2,
+        "total": 3
+      }
+    },
+    "wasm-deno": {
+      "rows": [
+        {
+          "name": "napi-addons/hello/demo.js",
+          "status": "pass",
+          "exitCode": 0,
+          "stdout": "hello from Node-API\nadd(10, 32) = 42\n",
+          "stderr": "",
+          "note": "",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        },
+        {
+          "name": "napi-addons/async/demo.js",
+          "status": "pending",
+          "exitCode": null,
+          "stdout": "",
+          "stderr": "",
+          "note": "uses pthreads and threadsafe functions: needs an emnapi wasm threads build",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        },
+        {
+          "name": "napi-addons/lifecycle/lifecycle.js",
+          "status": "pending",
+          "exitCode": null,
+          "stdout": "",
+          "stderr": "",
+          "note": "uses pthreads and threadsafe functions: needs an emnapi wasm threads build",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        }
+      ],
+      "tally": {
+        "pass": 1,
+        "knownDifference": 0,
+        "fail": 0,
+        "pending": 2,
+        "total": 3
+      }
+    },
+    "wasm-node": {
+      "rows": [
+        {
+          "name": "napi-addons/hello/demo.js",
+          "status": "pass",
+          "exitCode": 0,
+          "stdout": "hello from Node-API\nadd(10, 32) = 42\n",
+          "stderr": "",
+          "note": "",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        },
+        {
+          "name": "napi-addons/async/demo.js",
+          "status": "pending",
+          "exitCode": null,
+          "stdout": "",
+          "stderr": "",
+          "note": "uses pthreads and threadsafe functions: needs an emnapi wasm threads build",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        },
+        {
+          "name": "napi-addons/lifecycle/lifecycle.js",
+          "status": "pending",
+          "exitCode": null,
+          "stdout": "",
+          "stderr": "",
+          "note": "uses pthreads and threadsafe functions: needs an emnapi wasm threads build",
+          "engines": [
+            "hermes",
+            "node",
+            "bun",
+            "deno",
+            "electron",
+            "wasm-node",
+            "wasm-bun",
+            "wasm-deno"
+          ]
+        }
+      ],
+      "tally": {
+        "pass": 1,
+        "knownDifference": 0,
+        "fail": 0,
+        "pending": 2,
         "total": 3
       }
     }
   },
   "meta": {
-    "hermes": {
-      "version": "64d47e223980"
-    },
-    "node": {
-      "version": "v22.20.0"
-    },
     "bun": {
       "version": "1.1.33"
     },
+    "deno": {
+      "version": "deno 2.1.4 (stable, release, x86_64-unknown-linux-gnu)"
+    },
     "electron": {
-      "version": null
+      "version": "v20.18.3"
+    },
+    "hermes": {
+      "version": "64d47e223980"
+    },
+    "node-20": {
+      "version": "v20.20.2"
+    },
+    "node-22": {
+      "version": "v22.23.2"
+    },
+    "node-24": {
+      "version": "v24.22.3"
+    },
+    "wasm-bun": {
+      "version": "emnapi on 1.1.33"
+    },
+    "wasm-deno": {
+      "version": "emnapi on deno 2.1.4 (stable, release, x86_64-unknown-linux-gnu)"
+    },
+    "wasm-node": {
+      "version": "emnapi on v22.23.2"
     }
   },
-  "order": [
-    "hermes",
-    "node",
-    "bun",
-    "electron"
-  ],
   "knownDifferences": [
     {
       "id": "bun-external-arraybuffer-is-shared",
@@ -261,28 +710,60 @@
       "repro": "any engine run without gc: prints 'finalizer: no gc(); run with --expose-gc'. Deterministic; classified known-difference, not a regression.",
       "observed_on": "bun / node without --expose-gc",
       "upstream": null
+    },
+    {
+      "id": "electron-external-buffers-not-allowed",
+      "engine": "electron",
+      "category": "host-semantic-difference",
+      "napi_functions": [
+        "napi_create_external_arraybuffer"
+      ],
+      "signal": "napi_create_external_arraybuffer failed (status 22)",
+      "note": "Electron runs V8 with the memory cage (sandboxed pointers) since Electron 21, so memory allocated outside V8 can't back an ArrayBuffer: napi_create_external_arraybuffer returns napi_no_external_buffers_allowed (22). Node, Bun, Deno and Hermes accept it. An addon that must run in Electron copies into napi_create_arraybuffer instead.",
+      "repro": "ELECTRON_RUN_AS_NODE=1 electron --require engines/preload.js napi-addons/lifecycle/lifecycle.js (addon preloaded): ext() throws 'napi_create_external_arraybuffer failed (status 22)'. Node: the same call returns the buffer.",
+      "observed_on": "electron 33.4.11 (Node 20.18.3) / Node-API 8",
+      "upstream": "https://www.electronjs.org/blog/v8-memory-cage"
     }
   ],
+  "order": [
+    "hermes",
+    "node-20",
+    "node-22",
+    "node-24",
+    "bun",
+    "deno",
+    "electron",
+    "wasm-node",
+    "wasm-bun",
+    "wasm-deno"
+  ],
+  "ok": true,
   "badge": {
     "endpoint": {
       "schemaVersion": 1,
       "label": "verified",
-      "message": "verified on hermes · node · bun (bun known)",
+      "message": "verified on hermes · node-20 · node-22 · node-24 · deno · bun · electron (bun known, electron known)",
       "color": "#4c1"
     },
-    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"330\" height=\"20\"><rect width=\"330\" height=\"20\" rx=\"3\" fill=\"#555\"/><rect x=\"270\" width=\"60\" height=\"20\" rx=\"3\" fill=\"#4c1\"/><g fill=\"#fff\" font-family=\"Verdana,Arial,sans-serif\" font-size=\"11\"><text x=\"6\" y=\"14\">verified</text><text x=\"276\" y=\"14\">verified on hermes · node · bun (bun known)</text></g></svg>",
-    "markdown": "<!-- headless-hermes engine-verification badge (generated; do not hand-edit) -->\n**Verified on hermes (`64d47e223980`) · node (`v22.20.0`) · bun (`1.1.33`)** — bun: 1 known difference(s) (electron pending — not run here)",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"672\" height=\"20\"><rect width=\"672\" height=\"20\" rx=\"3\" fill=\"#555\"/><rect x=\"612\" width=\"60\" height=\"20\" rx=\"3\" fill=\"#4c1\"/><g fill=\"#fff\" font-family=\"Verdana,Arial,sans-serif\" font-size=\"11\"><text x=\"6\" y=\"14\">verified</text><text x=\"618\" y=\"14\">verified on hermes · node-20 · node-22 · node-24 · deno · bun · electron (bun known, electron known)</text></g></svg>",
+    "markdown": "<!-- headless-hermes engine-verification badge (generated; do not hand-edit) -->\n**Verified on hermes · node-20 · node-22 · node-24 · deno · bun · electron** — bun: 1 known difference(s); electron: 1 known difference(s) (wasm-node: 2 of 3 pending; wasm-bun: 2 of 3 pending; wasm-deno: 2 of 3 pending)",
     "counts": {
       "clean": [
         "hermes",
-        "node"
+        "node-20",
+        "node-22",
+        "node-24",
+        "deno"
       ],
       "known": [
-        "bun"
+        "bun",
+        "electron"
       ],
       "failed": [],
       "pending": [
-        "electron"
+        "wasm-node",
+        "wasm-bun",
+        "wasm-deno"
       ]
     },
     "green": true

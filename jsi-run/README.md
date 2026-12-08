@@ -1,11 +1,11 @@
-# hermes-jsi-run
+# hermes-jsi-host
 
 A ready-made JSI host: runs a script on Hermes with your native libraries loaded into the runtime, `console`,
 timers, and an event loop that native code on other threads can post results back to. Test a JSI module on a
 desktop or in CI without React Native.
 
 ```sh
-hermes-jsi-run [--json | --json=<file>] <script.js> [<library> ...]
+hermes-jsi-host [--json | --json=<file>] <script.js> [<library> ...]
 ```
 
 | The script gets | |
@@ -19,7 +19,7 @@ on stderr); 2 when the host fails (bad arguments, a script that can't be read, a
 `--json`, one JSON object goes to stderr at exit (or to the file) instead of the error text:
 
 ```console
-$ hermes-jsi-run --json throw.js; echo "exit $?"
+$ hermes-jsi-host --json throw.js; echo "exit $?"
 before
 {"ok":false,"exitCode":1,"error":{"kind":"js","message":"Uncaught Error: boom\n    at global (throw.js:2:16)"}}
 exit 1
@@ -51,7 +51,7 @@ Promise resolved from a `std::thread`. Built against the prebuilt Hermes from np
 INC=$(node -p "require('@qalqi/headless-hermes').includeDir()")
 LIB=$(node -p "require('@qalqi/headless-hermes').libDir()")
 g++ -std=c++17 -shared -fPIC example/worker.cpp -I"$INC" -L"$LIB" -lhermesvm -o libworker.so
-npx hermes-jsi-run example/demo.js ./libworker.so
+npx hermes-jsi-host example/demo.js ./libworker.so
 ```
 
 ```text

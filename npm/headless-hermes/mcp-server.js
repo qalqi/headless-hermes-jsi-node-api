@@ -164,7 +164,7 @@ function handleTool(name, args) {
   const hostBin = (kind) => {
     const env = kind === 'hermes' ? process.env.HH_HERMES : process.env.HH_NAPI_HOST;
     if (env && fs.existsSync(env)) return env;
-    try { return hh().bin(kind === 'hermes' ? 'hermes' : 'napi-host'); }
+    try { return hh().bin(kind === 'hermes' ? 'hermes' : 'hermes-napi-host'); }
     catch (e) { throw new Error(`the ${kind} binary isn't available: ${e.message}`); }
   };
   switch (name) {

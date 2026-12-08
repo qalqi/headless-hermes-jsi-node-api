@@ -53,6 +53,9 @@ endif ()
 find_package(Threads REQUIRED)
 
 add_executable(napi-host napi-host.cpp)
+# The binary is hermes-napi-host; napi-host beside it is the old name.
+include("${CMAKE_CURRENT_SOURCE_DIR}/../common/host-name.cmake")
+hh_host_name(napi-host hermes-napi-host napi-host)
 # ASan/LSan instrumentation (opt-in, -DHH_ENABLE_ASAN=ON): the host is instrumented while the
 # pinned Hermes static libraries stay as-is (whole-archive), so the leak check is scoped to the
 # host's and the addons' own allocations.

@@ -292,7 +292,12 @@ function blockEngines(f) {
     const t = e.tally;
     let result;
     if (t.fail > 0) result = `**fail** (${t.fail})`;
-    else if (t.pending > 0) result = `pending (${t.pending}) \u2014 not run here`;
+    else if (t.pending > 0 && t.pass + t.knownDifference === 0) result = `pending (${t.pending}) \u2014 not run here`;
+    else if (t.pending > 0) {
+      // Ran, with some tests it can't run yet: say what passed, and why the rest wait (the rows' own note).
+      const why = [...new Set(e.rows.filter((r) => r.status === 'pending' && r.note).map((r) => r.note))];
+      result = `${t.pass} pass${t.knownDifference ? `, ${t.knownDifference} known-diff` : ''}, ${t.pending} pending${why.length === 1 ? ` (${why[0]})` : ''}`;
+    }
     else if (t.knownDifference > 0) result = `pass, ${t.knownDifference} known-diff`;
     else result = 'pass';
     // Stable ids only (from engines/known-differences.json), deduped; the human-readable reasons

@@ -74,6 +74,11 @@ static std::optional<std::string> readFile(const char *path) {
   return s.str();
 }
 
+// A host built with a library linked in (hermes-nitro-host: Nitro's core) registers it before the script's libraries.
+#ifdef HH_BUILTIN_REGISTER
+extern "C" void HH_BUILTIN_REGISTER(facebook::jsi::Runtime &rt, const headless_hermes_host *host);
+#endif
+
 using RegisterHost = void (*)(jsi::Runtime &, const headless_hermes_host *);
 using RegisterNatives = void (*)(jsi::Runtime &);
 
@@ -144,6 +149,9 @@ int main(int argc, char **argv) {
     auto run = loop.getPropertyAsFunction(rt, "run");
     run.call(rt, nowMs());
 
+#ifdef HH_BUILTIN_REGISTER
+    HH_BUILTIN_REGISTER(rt, &kHost);
+#endif
     for (int i = 2; i < argc; i++)
       if (!loadLibrary(rt, argv[i])) return report().finish();
 

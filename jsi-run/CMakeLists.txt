@@ -1,4 +1,4 @@
-# hermes-jsi-run: a JSI host to run scripts with native libraries (see README.md). Apache License 2.0.
+# hermes-jsi-host (formerly hermes-jsi-run): a JSI host to run scripts with native libraries (see README.md). Apache License 2.0.
 cmake_minimum_required(VERSION 3.22)
 project(jsi-run)
 
@@ -22,6 +22,9 @@ embed_js("${CMAKE_CURRENT_SOURCE_DIR}/../common/console.js" "${CMAKE_CURRENT_BIN
 set(HERMES_INCLUDES "${HERMES_SRC_DIR}/API" "${HERMES_SRC_DIR}/API/jsi" "${HERMES_SRC_DIR}/public")
 
 add_executable(hermes-jsi-run jsi-run.cpp)
+# The binary is hermes-jsi-host; hermes-jsi-run beside it is the old name.
+include("${CMAKE_CURRENT_SOURCE_DIR}/../common/host-name.cmake")
+hh_host_name(hermes-jsi-run hermes-jsi-host hermes-jsi-run)
 target_include_directories(hermes-jsi-run PRIVATE ${HERMES_INCLUDES} "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(hermes-jsi-run PRIVATE ${HERMES_RUNTIME_LIB} ${HERMES_JSI_LIB} Threads::Threads ${CMAKE_DL_LIBS})
 

@@ -12,7 +12,7 @@ proves things work and records the result.
 
 ## Tools (from the headless-hermes MCP server)
 - `build_info` — engine commit, the bytecode version its `hermesc` writes, N-API version.
-- `napi_run` — load a `.node` + run a test script on `napi-host`; returns stdout/stderr/exit.
+- `napi_run` — load a `.node` + run a test script on `hermes-napi-host`; returns stdout/stderr/exit.
 - `napi_conformance` — the 155-function catalog + known differences.
 - `manifest_write` — save/update `.headless/verify.json`.
 
@@ -44,7 +44,7 @@ proves things work and records the result.
    }
    ```
 7. **Leave the CI workflow.** Confirm `.github/workflows/headless-hermes-verify.yml`
-   exists (init creates it). It runs `npx napi-host --verify .headless/verify.json`
+   exists (init creates it). It runs `npx hermes-napi-host --verify .headless/verify.json`
    on every PR — deterministic, no AI.
 
 ## Report shape

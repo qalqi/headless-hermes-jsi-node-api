@@ -10,15 +10,15 @@ and run it on the real [Hermes](https://github.com/facebook/hermes) engine, loca
 Native app, no Metro, no device. The same check that takes an app build and a simulator boot runs here as one
 command, on every commit.
 
-Two ready-made hosts do it: `hermes-jsi-run` loads a **JSI** library (the C++ API React Native modules use), and
-`napi-host` loads a **Node-API** addon, unmodified, and prints the same output it prints on Node.
+Two ready-made hosts do it: `hermes-jsi-host` loads a **JSI** library (the C++ API React Native modules use), and
+`hermes-napi-host` loads a **Node-API** addon, unmodified, and prints the same output it prints on Node.
 
 **Take your native library from React Native to the whole npm ecosystem.** A JSI module runs in React Native only.
 The same code behind Node-API, the ABI-stable C API that Node.js addons are written against, is one binary per
 platform for React Native (on Hermes, through
 [react-native-node-api](https://github.com/callstackincubator/react-native-node-api)), Node, Electron, and Bun and
 Deno, which implement Node-API too. ABI-stable means future-ready: an addon built against Node-API keeps loading on
-later Node and Hermes releases without a rebuild. `napi-host` is where you prove it: the same `.node` file, the same
+later Node and Hermes releases without a rebuild. `hermes-napi-host` is where you prove it: the same `.node` file, the same
 output, on Hermes and on Node.
 
 The examples around the hosts show, step by step, how Hermes is embedded, and are a starting point for your own host.
@@ -33,10 +33,10 @@ Incubator) explain the API these examples use: runtimes, values, host functions 
 [react-native-node-api](https://github.com/callstackincubator/react-native-node-api) (Callstack Incubator) brings Node-API addons to React Native apps on iOS and Android, on Hermes' Node-API, and
 tests them inside an app on a simulator or device. This repository runs that suite headless on every commit: each
 addon (react-native-node-api's selection of nodejs/node-addon-examples and its own four tests) is built for the
-machine, and the same `.node` file runs on `napi-host` and on Node.
+machine, and the same `.node` file runs on `hermes-napi-host` and on Node.
 
 **20 of 24 behave exactly as on Node; the other 4 are known, with a reason and a repro each**: two need libuv,
-`buffers` checks React Native's `Uint8Array` behaviour (which `napi-host` shares and Node doesn't), and one is a
+`buffers` checks React Native's `Uint8Array` behaviour (which `hermes-napi-host` shares and Node doesn't), and one is a
 Hermes bug these runs found and reported upstream:
 [meta/hermes#2364](https://github.com/meta/hermes/issues/2364) (repro in [`repro/tsfn-teardown`](repro/tsfn-teardown)).
 A known issue that stops happening fails CI, so the list stays true. Run it yourself:
@@ -55,18 +55,24 @@ regenerated from the CI aggregate (`out/engine-matrix.json`), so they stay true.
 | Engine | Tests | Result | Known differences |
 |---|---|---|---|
 | `hermes` | 3 | pass | — |
-| `node` | 3 | pass | — |
+| `node-20` | 3 | pass | — |
+| `node-22` | 3 | pass | — |
+| `node-24` | 3 | pass | — |
 | `bun` | 3 | pass, 1 known-diff | `bun-external-arraybuffer-is-shared` |
-| `electron` | 3 | pending (3) — not run here | — |
+| `deno` | 3 | pass | — |
+| `electron` | 3 | pass, 1 known-diff | `electron-external-buffers-not-allowed` |
+| `wasm-node` | 3 | 1 pass, 2 pending (uses pthreads and threadsafe functions: needs an emnapi wasm threads build) | — |
+| `wasm-bun` | 3 | 1 pass, 2 pending (uses pthreads and threadsafe functions: needs an emnapi wasm threads build) | — |
+| `wasm-deno` | 3 | 1 pass, 2 pending (uses pthreads and threadsafe functions: needs an emnapi wasm threads build) | — |
 
 Each test set (`.headless/verify.json`) runs the *same* `.node` on every listed engine; a row that hits a documented Node-API behavioral difference is **known-difference**, not a failure. See [`docs/engine-matrix.md`](docs/engine-matrix.md) and [`engines/known-differences.json`](npm/headless-hermes/engines/known-differences.json).
 <!-- /facts:engines -->
 
 <!-- facts:badge -->
 <!-- headless-hermes engine-verification badge (generated; do not hand-edit) -->
-**Verified on hermes (`64d47e223980`) · node (`v22.20.0`) · bun (`1.1.33`)** — bun: 1 known difference(s) (electron pending — not run here)
+**Verified on hermes · node-20 · node-22 · node-24 · deno · bun · electron** — bun: 1 known difference(s); electron: 1 known difference(s) (wasm-node: 2 of 3 pending; wasm-bun: 2 of 3 pending; wasm-deno: 2 of 3 pending)
 
-<!-- generated endpoint: `verified | verified on hermes · node · bun (bun known)` (green) -->
+<!-- generated endpoint: `verified | verified on hermes · node-20 · node-22 · node-24 · deno · bun · electron (bun known, electron known)` (green) -->
 A failing engine can never yield a green badge; a pending engine is disclosed, never claimed as verified.
 <!-- /facts:badge -->
 
@@ -95,8 +101,9 @@ In order of increasing complexity:
 | [host-functions](./host-functions) | JSI | registers C++ host functions in the global object |
 | [hf-runner](./hf-runner) | JSI | loads host functions from shared libraries given on the command line |
 | [evloop](./evloop) | JSI | a small event loop: `setTimeout`, `setImmediate`, microtasks, `WeakRef` |
-| [jsi-run](./jsi-run) | JSI | `hermes-jsi-run`: a ready-made JSI host for your native libraries, with `console`, timers and an event loop other threads post results to (React Native's CallInvoker, headless) |
-| [napi-host](./napi-host) | Node-API | standalone Node-API host: `require()` for `.js`, `.json` and `.node`, `console`, worker pool, `post_task`, timers and microtasks |
+| [hermes-jsi-host](./jsi-run) | JSI | `hermes-jsi-host` (formerly `hermes-jsi-run`): a ready-made JSI host for your native libraries, with `console`, timers and an event loop other threads post results to (React Native's CallInvoker, headless) |
+| [hermes-napi-host](./napi-host) | Node-API | `hermes-napi-host` (formerly `napi-host`): standalone Node-API host: `require()` for `.js`, `.json` and `.node`, `console`, worker pool, `post_task`, timers and microtasks |
+| [hermes-nitro-host](./nitro-host) | JSI (Nitro) | `hermes-nitro-host`: Nitro Modules without React Native, `hermes-jsi-host` with Nitro's C++ core installed; a nitrogen-generated module's C++ loads as it is |
 | [napi-addons/hello](./napi-addons/hello) | Node-API | C addon (headers only) exporting `hello()` and `add(a, b)` |
 | [napi-addons/async](./napi-addons/async) | Node-API | C addon using async work (`Promise`) and a thread-safe function from `pthread` |
 | [napi-addons/rust](./napi-addons/rust) | Node-API | minimal [napi-rs](https://napi.rs/) addon (`sum` and `Counter` class) loaded unmodified |
@@ -137,7 +144,7 @@ reported to the GC, async work and thread-safe functions need an event loop from
 The [prebuilt workflow](.github/workflows/release.yml) packages the pinned Hermes for <!-- facts:release-platforms -->
 Linux x64, Linux arm64 and macOS arm64
 <!-- /facts:release-platforms -->: headers (JSI, Hermes, Node-API, and the VM headers a Node-API host builds against), the shared runtime
-(`libhermesvm`), the static libraries a Node-API host links, the `hermes-jsi-run` and `napi-host` hosts, the
+(`libhermesvm`), the static libraries a Node-API host links, the `hermes-jsi-host` and `hermes-napi-host` hosts, the
 `hermes` and `hermesc` tools, Hermes' license and the exact commit, with a SHA-256 checksum. Releases are published
 under [Releases](https://github.com/qalqi/headless-hermes-jsi-node-api/releases).
 
@@ -177,9 +184,12 @@ ok    jsi-run
 ```sh
 npm i -D @qalqi/headless-hermes
 npx hermes script.js
-npx hermes-jsi-run script.js ./libmymodule.so     # your JSI library loaded into the runtime
-npx napi-host script.js                           # require() Node-API addons, unmodified
+npx hermes-jsi-host script.js ./libmymodule.so    # your JSI library loaded into the runtime
+npx hermes-napi-host script.js                     # require() Node-API addons, unmodified
 ```
+
+The hosts are named `hermes-<api>-host` from 0.4.0: `hermes-napi-host`, `hermes-jsi-host`, `hermes-nitro-host`.
+The names before (`napi-host`, `hermes-jsi-run`) keep working; 0.3.0 and earlier ship only those.
 
 ```js
 const hermes = require('@qalqi/headless-hermes');
@@ -191,7 +201,7 @@ hermes.buildInfo();    // the exact Hermes commit
 
 | Package | Contents |
 |---|---|
-| [`@qalqi/headless-hermes`](https://www.npmjs.com/package/@qalqi/headless-hermes) | the one to install: the `hermes`, `hermesc`, `hermes-jsi-run` and `napi-host` commands and the paths above; pulls in your platform's package |
+| [`@qalqi/headless-hermes`](https://www.npmjs.com/package/@qalqi/headless-hermes) | the one to install: the `hermes`, `hermesc`, `hermes-jsi-host` and `hermes-napi-host` commands and the paths above; pulls in your platform's package |
 | [`@qalqi/headless-hermes-linux-x64`](https://www.npmjs.com/package/@qalqi/headless-hermes-linux-x64) | Linux x64: `include/`, `lib/libhermesvm.so`, `bin/` |
 | [`@qalqi/headless-hermes-linux-arm64`](https://www.npmjs.com/package/@qalqi/headless-hermes-linux-arm64) | Linux arm64: the same |
 | [`@qalqi/headless-hermes-darwin-arm64`](https://www.npmjs.com/package/@qalqi/headless-hermes-darwin-arm64) | macOS arm64: `include/`, `lib/libhermesvm.dylib`, `bin/` |

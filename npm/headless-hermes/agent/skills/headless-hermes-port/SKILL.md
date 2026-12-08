@@ -1,6 +1,6 @@
 ---
 name: headless-hermes-port
-description: Add a Node-API entry point to an existing JSI module without touching its core, and prove parity by running the same test on hermes-jsi-run and napi-host. Use when asked to port a JSI module to Node-API. Additive only; never publishes.
+description: Add a Node-API entry point to an existing JSI module without touching its core, and prove parity by running the same test on hermes-jsi-host and napi-host. Use when asked to port a JSI module to Node-API. Additive only; never publishes.
 ---
 
 # Skill: port a JSI module to Node-API (additive)
@@ -51,8 +51,8 @@ call has no row above, stop and ask: do not invent the N-API equivalent.
    CMake or node-gyp.
 4. **Prove parity (the move nobody else can make).** Run the **same JS test
    file** against both shipped hosts and diff the outputs:
-   - JSI path: `hermes-jsi-run` with the JSI addon.
-   - N-API path: `napi-host` (via the MCP `napi_run` tool) with the new `.node`.
+   - JSI path: `hermes-jsi-host` with the JSI addon.
+   - N-API path: `hermes-napi-host` (via the MCP `napi_run` tool) with the new `.node`.
    Golden-output parity — identical stdout on both ABIs — is what makes an
    agent-generated port trustworthy enough to merge.
 5. **Write the manifest** covering both ABIs, and the CI workflow.
@@ -67,6 +67,6 @@ call has no row above, stop and ask: do not invent the N-API equivalent.
 ```
 Seam: <n> JSI functions, <m> ported
 Conformance: all N functions exported; known-differences used: <list>
-Parity: hermes-jsi-run vs napi-host on <test> → IDENTICAL / <diff>
+Parity: hermes-jsi-host vs hermes-napi-host on <test> → IDENTICAL / <diff>
 Artifact: napi_binding.cpp (new), test/golden/<...>, .headless/verify.json
 ```

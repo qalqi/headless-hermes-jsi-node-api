@@ -1,0 +1,45 @@
+name: nitro-host
+
+# hermes-nitro-host: Nitro Modules' C++ core on headless Hermes, built against the published platform package and a
+# pinned react-native-nitro-modules; the example module's demo must print expected/nitro-host.txt.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  HH_PKG: "@qalqi/headless-hermes@0.3.0"
+  NITRO_VERSION: "0.37.2"
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.2
+
+      - name: Install the platform package and Nitro's sources
+        run: |
+          npm i --no-audit --no-fund $HH_PKG
+          echo "HH_PLATFORM_PKG_DIR=$(node -e 'console.log(require("path").dirname(require.resolve("@qalqi/headless-hermes-linux-x64/package.json")))')" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/nitro" && cd "$RUNNER_TEMP/nitro"
+          npm pack -q "react-native-nitro-modules@$NITRO_VERSION" && tar xzf "react-native-nitro-modules-$NITRO_VERSION.tgz"
+
+      - name: Build hermes-nitro-host, libNitroModules and the example module
+        run: |
+          cmake -S nitro-host -B build/nitro-host -DCMAKE_BUILD_TYPE=Release \
+                -DNITRO_DIR="$RUNNER_TEMP/nitro/package" -DHH_PLATFORM_PKG_DIR="$HH_PLATFORM_PKG_DIR"
+          cmake --build build/nitro-host -j
+
+      - name: Run the demo against its golden
+        run: |
+          timeout 60 build/nitro-host/hermes-nitro-host nitro-host/example/demo.js build/nitro-host/libnitromath.so > out.txt
+          diff -u expected/nitro-host.txt out.txt

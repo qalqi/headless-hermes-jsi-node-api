@@ -38,6 +38,11 @@ function buildInfo() {
 }
 
 const dir = () => platformPackageDir();
+// Each host's other name: the new one for an old, the old one for a new (a package before 0.4 ships only the old).
+const HOST_NAMES = {
+  'hermes-napi-host': 'napi-host', 'napi-host': 'hermes-napi-host',
+  'hermes-jsi-host': 'hermes-jsi-run', 'hermes-jsi-run': 'hermes-jsi-host',
+};
 module.exports = {
   platformPackageDir,
   /** Headers: include/jsi, include/hermes (hermes.h, Public/), include/hermes/napi (node_api.h), include/napi (hermes_napi.h), include/headless_hermes.h. */
@@ -48,7 +53,15 @@ module.exports = {
   cmakeDir: () => path.join(dir(), 'lib', 'cmake', 'headless_hermes'),
   /** For pkg-config: PKG_CONFIG_PATH=<this> pkg-config --cflags --libs headless-hermes. */
   pkgConfigDir: () => path.join(dir(), 'lib', 'pkgconfig'),
-  /** A bundled tool: 'hermes', 'hermesc', 'hermes-jsi-run' or 'napi-host'. */
-  bin: (name) => path.join(dir(), 'bin', name),
+  /** A bundled tool: 'hermes', 'hermesc', 'hermes-napi-host', 'hermes-jsi-host' or 'hermes-nitro-host'. A host's
+   *  new and old names (napi-host, hermes-jsi-run) each resolve to whichever the installed package ships. */
+  bin: (name) => {
+    const tried = [name, ...(HOST_NAMES[name] ? [HOST_NAMES[name]] : [])];
+    for (const n of tried) {
+      const p = path.join(dir(), 'bin', n);
+      if (fs.existsSync(p) || fs.existsSync(p + '.exe')) return p;
+    }
+    return path.join(dir(), 'bin', name);
+  },
   buildInfo,
 };

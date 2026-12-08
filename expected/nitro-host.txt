@@ -1,0 +1,9 @@
+type: Math
+pi: 3.141592653589793
+add(10, 32): 42
+hello, headless Hermes, from Nitro
+each, same turn: (none yet)
+hasHybridObject(Math): true
+each, next turn: 0,1,2
+slowSquare(12) resolved on the pool: 144
+is a Promise: true

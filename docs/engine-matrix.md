@@ -12,7 +12,7 @@ columns):
 
 | Engine | How the orchestrator runs it | Notes |
 |---|---|---|
-| `hermes` | the installed/prebuilt `napi-host` (`lib/verify.js` `runTest`, unchanged) | the beachhead; a Hermes-only manifest is a byte-identical special case |
+| `hermes` | the installed/prebuilt `hermes-napi-host` (`lib/verify.js` `runTest`, unchanged) | the beachhead; a Hermes-only manifest is a byte-identical special case |
 | `node` | `node --require <engines/preload.js> <script>` | the Node.js reference; rows for Node 20, 22 and 24 |
 | `bun` | `bun --preload <engines/preload.js> <script>` | the "gate": run first, record any N-API gap, never overclaim |
 | `deno` | `deno run -A <engines/deno-run.cjs> <script>` | Deno 2; it has no `--require`, so the entry loads the preload |
@@ -23,7 +23,7 @@ The addons are built at Node-API 8 (`scripts/engine-matrix-build.sh`): they use 
 `.node` has to load everywhere. Built at 10, Node 20.20 dies with SIGSEGV at `require` instead of refusing
 the newer module, and Electron 33 (Node 20.18) hangs there and dies.
 
-`engines/preload.js` is the shipped cross-engine shim: it gives a script what `napi-host` gives it —
+`engines/preload.js` is the shipped cross-engine shim: it gives a script what `hermes-napi-host` gives it —
 `print()` and a global per `.node` in `HH_ADDONS`. The demos are written to prefer the global and fall
 back to a relative `require`, so the *same file* runs on every engine.
 
@@ -46,12 +46,12 @@ back to a relative `require`, so the *same file* runs on every engine.
 
 - **A test lists the engines it runs on** (`"engines": [...]`), or inherits the manifest's
   `defaultEngines`.
-- **A manifest with no `engines` at all is the legacy Hermes-only form** — `napi-host --verify` keeps
+- **A manifest with no `engines` at all is the legacy Hermes-only form** — `hermes-napi-host --verify` keeps
   working byte-for-byte, and the orchestrator treats it as `["hermes"]`. Backward compatibility is
   the default, not a migration.
 - The `engine.hermesCommit` pin is unchanged and only binds the `hermes` row.
 
-The single runner stays `napi-host --verify` for Hermes. The **thin orchestrator** is
+The single runner stays `hermes-napi-host --verify` for Hermes. The **thin orchestrator** is
 `headless-hermes verify`:
 
 ```sh
