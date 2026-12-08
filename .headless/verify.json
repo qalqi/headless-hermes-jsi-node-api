@@ -29,7 +29,7 @@
       "script": "napi-addons/hello/demo.js",
       "addon": "build/napi-addons/hello/hello.node",
       "expected": "expected/napi-hello.txt",
-      "wasmAddon": "build/wasm-addons/hello/hello.js"
+      "wasmAddon": "build/wasm-addons/hello/hello.mjs"
     },
     {
       "engines": [

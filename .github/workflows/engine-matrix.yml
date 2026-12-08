@@ -27,7 +27,7 @@ env:
   ELECTRON_VERSION: "33.4.11"
   DENO_VERSION: "2.1.4"
   EMNAPI_VERSION: "1.11.3"
-  # emnapi 1.11.3 calls the getUnsharedTextDecoderView macro, which Emscripten dropped after 6.0.0 (6.0.4 and 7.0 fail).
+  # emnapi 1.11.3 calls the getUnsharedTextDecoderView macro: Emscripten 6.0.0 has it, 6.0.4 and 7.0 don't.
   EMSDK_VERSION: "6.0.0"
 
 jobs:
@@ -109,7 +109,12 @@ jobs:
       - name: Install the row's engine
         run: |
           case "${{ matrix.engine }}" in
-            node) : ;;          # provided by setup-node
+            node)               # provided by setup-node; the check below is a diagnosis for Node 20
+                  inc="$(node -e 'console.log(require("path").dirname(require.resolve("@qalqi/headless-hermes-linux-x64/package.json")))')/include"
+                  gcc -shared -fPIC -O1 -I "$inc" -DNAPI_VERSION=8 napi-addons/hello/hello.c -o "$RUNNER_TEMP/hello8.node"
+                  for f in build/napi-addons/hello/hello.node "$RUNNER_TEMP/hello8.node"; do
+                    timeout 20 node -e "const m=require('$f'); console.log('$f', m.hello())" </dev/null && echo "exit 0" || echo "$f exit $?"
+                  done ;;
             electron)
                   npm i --no-audit --no-fund "electron@$ELECTRON_VERSION"
                   # The real binary, not the .bin wrapper (a Node script that spawns it as a child).

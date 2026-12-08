@@ -142,7 +142,7 @@ function runForeign(engine, t, cwd, known) {
   } else if (r.status !== 0) {
     const m = matchKnown(known, engine, `${stdout}\n${stderr}`);
     if (m.length) { status = 'known-difference'; note = m.map((e) => e.id).join(', '); }
-    else { status = 'fail'; note = `${engine} exited ${r.status}`; }
+    else { status = 'fail'; note = r.status === null ? `${engine} killed by ${r.signal}` : `${engine} exited ${r.status}`; }
   } else if (g) {
     if (normalize(stdout) !== g.want) {
       const m = matchKnown(known, engine, `${stdout}\n${stderr}`);
