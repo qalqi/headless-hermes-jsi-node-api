@@ -95,6 +95,8 @@ function buildInfo() {
     // React Native compatibility is not a property of the commit alone: precompiled .hbc loads only when the app's
     // hermesc writes the same bytecode version. doctor reads the app's and compares.
     react_native: 'run `npx headless-hermes doctor` in the app: it compares the bytecode version its hermesc writes with bytecode_version',
+    // Which Hermes host per module API this platform has: packaged, local (env var), source-only (with how), planned.
+    hosts: info.hosts || null,
   };
 }
 
@@ -138,7 +140,7 @@ const TOOLS = [
   },
   {
     name: 'build_info',
-    description: 'Return the engine provenance: Hermes commit, the bytecode version its hermesc writes, N-API version and napi-host version. For React Native compatibility, run `npx headless-hermes doctor` in the app.',
+    description: 'Return the engine provenance: Hermes commit, the bytecode version its hermesc writes, N-API version, and `hosts` (per module API: packaged, local, source-only with how to build it, or planned). For React Native compatibility, run `npx headless-hermes doctor` in the app.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
