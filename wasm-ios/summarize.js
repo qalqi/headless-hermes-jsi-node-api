@@ -35,19 +35,35 @@ for (const dir of dirs) {
 
   const runsFile = path.join(dir, 'runs.txt');
   if (!fs.existsSync(runsFile)) continue;
+  // Every timed sample: "<variant> <kernel> <ns> <checksum>", from interleaved rounds (build.sh).
   const runs = {};
   for (const l of fs.readFileSync(runsFile, 'utf8').trim().split('\n')) {
     const [variant, kernel, ns, sum] = l.split(' ');
-    (runs[kernel] ||= {})[variant] = { ns: Number(ns), sum };
+    const v = ((runs[kernel] ||= {})[variant] ||= { ns: [], sums: new Set() });
+    v.ns.push(Number(ns));
+    v.sums.add(sum);
   }
-  lines.push(`### ${target}: time (best of 5)`, '');
-  lines.push('| kernel | native ms | w2c guard ms | w2c bounds ms | bounds vs guard | bounds vs native | checksums |', '|---|---|---|---|---|---|---|');
+  const q = (xs, p) => {
+    const s = [...xs].sort((a, b) => a - b);
+    const i = (s.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i);
+    return s[lo] + (s[hi] - s[lo]) * (i - lo);
+  };
+  const stat = (v) => ({ med: q(v.ns, 0.5), p25: q(v.ns, 0.25), p75: q(v.ns, 0.75), n: v.ns.length });
+  const ms = (x) => (x / 1e6).toFixed(1);
+  const cell = (st) => `${ms(st.med)} (${ms(st.p25)}–${ms(st.p75)})`;
+  // A difference whose middle halves overlap is within the runner's noise.
+  const versus = (a, b) => `${pct(a.med, b.med)}${a.p25 <= b.p75 && b.p25 <= a.p75 ? ' (noise)' : ''}`;
+  const n = Object.values(Object.values(runs)[0] || {})[0]?.ns.length ?? 0;
+  lines.push(`### ${target}: time, median ms (p25–p75) of ${n} runs each, interleaved, after a warm-up`, '');
+  lines.push('| kernel | native | w2c guard | w2c bounds | bounds vs guard | bounds vs native | checksums |', '|---|---|---|---|---|---|---|');
   for (const [k, v] of Object.entries(runs)) {
-    const ms = (x) => (x.ns / 1e6).toFixed(1);
-    const same = v.native.sum === v['w2c-bounds'].sum && v.native.sum === v['w2c-guard'].sum;
+    const [nat, grd, bnd] = [v.native, v['w2c-guard'], v['w2c-bounds']].map(stat);
+    const all = new Set([...v.native.sums, ...v['w2c-guard'].sums, ...v['w2c-bounds'].sums]);
+    const same = all.size === 1;
     if (!same) bad++;
-    lines.push(`| ${k} | ${ms(v.native)} | ${ms(v['w2c-guard'])} | ${ms(v['w2c-bounds'])} | ${pct(v['w2c-bounds'].ns, v['w2c-guard'].ns)} | ${pct(v['w2c-bounds'].ns, v.native.ns)} | ${same ? 'match' : `DIFFER ${v.native.sum}/${v['w2c-guard'].sum}/${v['w2c-bounds'].sum}`} |`);
+    lines.push(`| ${k} | ${cell(nat)} | ${cell(grd)} | ${cell(bnd)} | ${versus(bnd, grd)} | ${versus(bnd, nat)} | ${same ? 'match' : `DIFFER ${[...all].join('/')}`} |`);
   }
+  lines.push('', '`(noise)`: the two builds\' p25–p75 ranges overlap, so the difference is within the runner\'s jitter.');
   lines.push('');
 }
 

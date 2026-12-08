@@ -9,9 +9,10 @@
 #   WASM2C      the wasm2c binary (wabt)
 #   WASM2C_RT   the folder holding wasm2c's runtime (wasm-rt.h, wasm-rt-impl.c, …) of the same wabt
 #   SIM_UDID    iphonesimulator only: the booted simulator to run on
+#   ROUNDS      how many times each build runs (default 7), the order rotated each round
 #
 # Writes <out-dir>/sizes.txt ("size <target> <what> <bytes>") and, for host and iphonesimulator,
-# <out-dir>/runs.txt (the harness lines: "<variant> <kernel> <ns> <checksum>").
+# <out-dir>/runs.txt (the harness lines, one per timed sample: "<variant> <kernel> <ns> <checksum>").
 # See docs/wasm-on-ios.md for what the numbers are for.
 set -euo pipefail
 
@@ -85,6 +86,13 @@ case "$target" in
   iphoneos)        exit 0 ;;
 esac
 : > "$out/runs.txt"
-for exe in native bounds guard; do
-  ${run[@]+"${run[@]}"} "$out/bench-$exe" | tee -a "$out/runs.txt"
+# Interleaved: each round runs all three builds, starting from a different one, so a slow stretch of the shared
+# runner lands on every build alike instead of on whichever ran last.
+order=(native bounds guard)
+for round in $(seq 1 "${ROUNDS:-7}"); do
+  for i in 0 1 2; do
+    exe="${order[$(( (i + round) % 3 ))]}"
+    ${run[@]+"${run[@]}"} "$out/bench-$exe" >> "$out/runs.txt"
+  done
 done
+echo "runs: $(wc -l < "$out/runs.txt" | tr -d ' ') samples in $out/runs.txt"

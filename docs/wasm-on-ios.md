@@ -71,7 +71,10 @@ The cost is a compare on each memory access. That, and how much native code a mo
 - **This repository's CI (`.github/workflows/wasm-ios.yml`, `macos-latest`):** compiles `wasm-ios/bench.c` to
   wasm32 (emsdk's clang), to C (`wasm2c`, wabt pinned by hash), then to arm64 three ways: native, `wasm2c` with
   bounds checks, `wasm2c` with guard pages. It builds for the device (sizes only) and the simulator (sizes and
-  times), plus macOS as a reference, and fails if any build's checksums differ. The simulator runs under macOS's
+  times), plus macOS as a reference, and fails if any build's checksums differ. Times are the median and p25–p75
+  of every sample: each kernel runs once untimed as a warm-up, and the three builds run in interleaved rounds
+  (`ROUNDS`, default 7), so a slow stretch of the shared runner hits all of them. A difference whose p25–p75 ranges
+  overlap is marked as noise. The simulator runs under macOS's
   limits, so it measures code size and the cost of the checks, not iOS's address-space or signal behavior.
 - **A real iPhone:** the confirmation run, on a Mac with the phone attached, once the CI numbers look good.
   Bounds-check mode needs no special entitlement, so a free Apple account can sign it.
