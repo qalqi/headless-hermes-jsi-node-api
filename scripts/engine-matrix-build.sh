@@ -27,7 +27,9 @@ inc="$pkg/include"
 
 out="$root/build"
 mkdir -p "$out/napi-addons/hello" "$out/napi-addons/async" "$out/napi-addons/lifecycle"
-cflags="-shared -fPIC -O1 -I $inc -DNAPI_VERSION=10"
+# Node-API 8: the addons use nothing newer, and one .node has to load on every engine. Node 20 (and
+# Electron 33, which embeds it) crash with SIGSEGV loading a module that declares version 10.
+cflags="-shared -fPIC -O1 -I $inc -DNAPI_VERSION=8"
 
 build() { # $1 relpath-of-.c  $2 out-subdir  $3 out-name  [$4 extra-libs]
   local src="$root/napi-addons/$2/$1" dst="$out/napi-addons/$2/$3.node"

@@ -109,12 +109,7 @@ jobs:
       - name: Install the row's engine
         run: |
           case "${{ matrix.engine }}" in
-            node)               # provided by setup-node; the check below is a diagnosis for Node 20
-                  inc="$(node -e 'console.log(require("path").dirname(require.resolve("@qalqi/headless-hermes-linux-x64/package.json")))')/include"
-                  gcc -shared -fPIC -O1 -I "$inc" -DNAPI_VERSION=8 napi-addons/hello/hello.c -o "$RUNNER_TEMP/hello8.node"
-                  for f in build/napi-addons/hello/hello.node "$RUNNER_TEMP/hello8.node"; do
-                    timeout 20 node -e "const m=require('$f'); console.log('$f', m.hello())" </dev/null && echo "exit 0" || echo "$f exit $?"
-                  done ;;
+            node) : ;;          # provided by setup-node
             electron)
                   npm i --no-audit --no-fund "electron@$ELECTRON_VERSION"
                   # The real binary, not the .bin wrapper (a Node script that spawns it as a child).
@@ -124,17 +119,7 @@ jobs:
                   sudo chmod 4755 "$(dirname "$bin")/chrome-sandbox"
                   echo "HH_ELECTRON=$bin" >> "$GITHUB_ENV"
                   # Fail here in seconds, with the reason, rather than in 120 s timeouts per test.
-                  ELECTRON_RUN_AS_NODE=1 timeout 30 "$bin" -e 'console.log("electron", process.versions.electron, "node", process.versions.node)'
-                  # Diagnosis for the row's timeouts: loading the hello .node alone hangs. Where it waits:
-                  ELECTRON_RUN_AS_NODE=1 "$bin" -e "require('./build/napi-addons/hello/hello.node'); console.log('loaded')" </dev/null & pid=$!
-                  sleep 10
-                  if kill -0 $pid 2>/dev/null; then
-                    command -v gdb >/dev/null || sudo apt-get install -y -qq gdb >/dev/null
-                    sudo gdb -p $pid -batch -ex "thread apply all bt 15" 2>/dev/null | grep -E "^Thread|^#" | head -80 || true
-                    kill -9 $pid
-                  fi
-                  nm -D --undefined-only build/napi-addons/hello/hello.node | head -20
-                  nm -D --defined-only "$bin" | grep -c " napi_" || true ;;
+                  ELECTRON_RUN_AS_NODE=1 timeout 30 "$bin" -e 'console.log("electron", process.versions.electron, "node", process.versions.node)' ;;
             bun) npm i -g "bun@$BUN_VERSION" ;;
             deno) deno --version ;;     # from setup-deno
             wasm-node) npm i --no-audit --no-fund "@emnapi/runtime@$EMNAPI_VERSION" ;;

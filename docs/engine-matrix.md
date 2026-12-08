@@ -19,6 +19,10 @@ columns):
 | `electron` | `ELECTRON_RUN_AS_NODE=1 electron --require <engines/preload.js> <script>` | **main process only**; renderer / `contextIsolation` are out of scope |
 | `wasm-node`, `wasm-bun`, `wasm-deno` | the host runs `<engines/wasm-run.cjs> <script>` | the same C source built to wasm32-emscripten with emnapi (`scripts/engine-matrix-build-wasm.sh`, a test's `wasmAddon`); a test that starts threads is `pending` there until a wasm threads build (`wasmPending` says why) |
 
+The addons are built at Node-API 8 (`scripts/engine-matrix-build.sh`): they use nothing newer, and one
+`.node` has to load everywhere. Built at 10, Node 20.20 dies with SIGSEGV at `require` instead of refusing
+the newer module, and Electron 33 (Node 20.18) hangs there and dies.
+
 `engines/preload.js` is the shipped cross-engine shim: it gives a script what `napi-host` gives it —
 `print()` and a global per `.node` in `HH_ADDONS`. The demos are written to prefer the global and fall
 back to a relative `require`, so the *same file* runs on every engine.
