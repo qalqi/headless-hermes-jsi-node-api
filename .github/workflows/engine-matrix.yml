@@ -119,13 +119,16 @@ jobs:
                   echo "HH_ELECTRON=$bin" >> "$GITHUB_ENV"
                   # Fail here in seconds, with the reason, rather than in 120 s timeouts per test.
                   ELECTRON_RUN_AS_NODE=1 timeout 30 "$bin" -e 'console.log("electron", process.versions.electron, "node", process.versions.node)'
-                  # Diagnosis for the row's timeouts: the hello demo the way the orchestrator runs it, and without the preload.
-                  pre="$(pwd)/npm/headless-hermes/engines/preload.js"
-                  echo "-- with --require"; HH_ADDONS=build/napi-addons/hello/hello.node ELECTRON_RUN_AS_NODE=1 timeout 20 "$bin" --require "$pre" napi-addons/hello/demo.js </dev/null && echo "exit 0" || echo "exit $?"
-                  echo "-- script only"; ELECTRON_RUN_AS_NODE=1 timeout 20 "$bin" napi-addons/hello/demo.js </dev/null && echo "exit 0" || echo "exit $?"
-                  echo "-- preload, no addon"; ELECTRON_RUN_AS_NODE=1 timeout 20 "$bin" --require "$pre" -e "console.log('ok')" </dev/null && echo "exit 0" || echo "exit $?"
-                  echo "-- addon via -e"; ELECTRON_RUN_AS_NODE=1 timeout 20 "$bin" -e "const a=require('./build/napi-addons/hello/hello.node'); console.log(Object.keys(a))" </dev/null && echo "exit 0" || echo "exit $?"
-                  echo "-- -e require"; ELECTRON_RUN_AS_NODE=1 timeout 20 "$bin" -e "require('$pre'); console.log('preload ok')" </dev/null && echo "exit 0" || echo "exit $?" ;;
+                  # Diagnosis for the row's timeouts: loading the hello .node alone hangs. Where it waits:
+                  ELECTRON_RUN_AS_NODE=1 "$bin" -e "require('./build/napi-addons/hello/hello.node'); console.log('loaded')" </dev/null & pid=$!
+                  sleep 10
+                  if kill -0 $pid 2>/dev/null; then
+                    command -v gdb >/dev/null || sudo apt-get install -y -qq gdb >/dev/null
+                    sudo gdb -p $pid -batch -ex "thread apply all bt 15" 2>/dev/null | grep -E "^Thread|^#" | head -80 || true
+                    kill -9 $pid
+                  fi
+                  nm -D --undefined-only build/napi-addons/hello/hello.node | head -20
+                  nm -D --defined-only "$bin" | grep -c " napi_" || true ;;
             bun) npm i -g "bun@$BUN_VERSION" ;;
             deno) deno --version ;;     # from setup-deno
             wasm-node) npm i --no-audit --no-fund "@emnapi/runtime@$EMNAPI_VERSION" ;;
