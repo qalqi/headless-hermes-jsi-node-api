@@ -30,6 +30,9 @@ fib(25) = 75025 on Hermes 1.0.0
 
 `pnpm exec hermes fib.js` and `yarn hermes fib.js` do the same.
 
+The hosts are named `hermes-<api>-host` from 0.4.0: `hermes-napi-host`, `hermes-jsi-host`, `hermes-nitro-host`. The
+names before (`napi-host`, `hermes-jsi-run`) keep working; 0.3.0 and earlier ship only those.
+
 ## Does my code run on Hermes?
 
 Node and browsers are not Hermes. Find out on your machine, not on a phone:
@@ -96,11 +99,11 @@ init: wrote 6 file(s) under /path/to/my-addon
   + .headless/verify.json
 
 Ask your agent: "verify my native module on Hermes", or "port my JSI module to Node-API".
-Then run it in CI with:  npx napi-host --verify .headless/verify.json
+Then run it in CI with:  npx hermes-napi-host --verify .headless/verify.json
 ```
 
-The agent runs the addon on `napi-host` through the MCP server and records each test, with its golden output, in
-`.headless/verify.json`. CI replays the file with no AI: each test runs on `napi-host` and its output must match.
+The agent runs the addon on `hermes-napi-host` through the MCP server and records each test, with its golden output, in
+`.headless/verify.json`. CI replays the file with no AI: each test runs on `hermes-napi-host` and its output must match.
 
 ```json
 {
@@ -112,7 +115,7 @@ The agent runs the addon on `napi-host` through the MCP server and records each 
 ```
 
 ```console
-$ npx napi-host --verify .headless/verify.json
+$ npx hermes-napi-host --verify .headless/verify.json
 ok  engine  manifest wants hermes 64d47e223980; the build is 64d47e223980
 ok  test/hello.js
 ```
@@ -165,7 +168,7 @@ loads unmodified Node.js addons (C and [napi-rs](https://napi.rs/)) into Hermes.
 
 ## Load your JSI library: no host code at all
 
-`hermes-jsi-run` is that host, ready-made: `console`, timers, microtasks, and an event loop your library's threads post
+`hermes-jsi-host` is that host, ready-made: `console`, timers, microtasks, and an event loop your library's threads post
 results back to (`headless_hermes.h`, the job React Native's CallInvoker does in an app). Export one function:
 
 ```cpp
@@ -174,7 +177,7 @@ extern "C" void headless_hermes_register(facebook::jsi::Runtime &rt, const headl
 
 ```console
 $ g++ -std=c++17 -shared -fPIC worker.cpp -I"$INC" -L"$LIB" -lhermesvm -o libworker.so
-$ npx hermes-jsi-run demo.js ./libworker.so
+$ npx hermes-jsi-host demo.js ./libworker.so
 add(2, 3) = 5
 script done; the loop keeps running while work is pending
 microtask before any timer
@@ -189,7 +192,7 @@ timer after 50 ms
 
 ## Node.js addons, on Hermes
 
-Hermes implements Node-API too. `napi-host` loads `.node` addons, unmodified (C, C++,
+Hermes implements Node-API too. `hermes-napi-host` loads `.node` addons, unmodified (C, C++,
 [napi-rs](https://napi.rs/)), through a `require()` that resolves like Node's:
 
 ```js
@@ -199,7 +202,7 @@ console.log(hello(), "| add(20, 22) =", add(20, 22));
 ```
 
 ```console
-$ npx napi-host demo/app.js
+$ npx hermes-napi-host demo/app.js
 hello from Node-API | add(20, 22) = 42
 ```
 
@@ -209,14 +212,14 @@ The host runs the event loop addons need, and they behave as on Node:
 - **External array buffers**, **finalizers** and **env cleanup hooks**.
 
 `gc()` is always there (Hermes' own), so a test can collect garbage and check that its finalizers ran. Every addon
-example in the repository prints the same output on `napi-host` as on Node.
+example in the repository prints the same output on `hermes-napi-host` as on Node.
 
 <!-- facts:sanitizers -->
 Memory-checked in CI (the `napi-asan` workflow): the C addon examples (the C addon examples) and their stress variants run under AddressSanitizer/LeakSanitizer and Valgrind. `napi-host` and its C addons are instrumented; the pinned Hermes is whole-archived in and uninstrumented, so a gate fails only when a leak points at this project's source (not the engine's GC heap).
 <!-- /facts:sanitizers -->
 
 <!-- facts:conformance -->
-`napi-host` exports all 155 functions of Node-API 10; 42 of them are exercised by the examples in `scripts/test.sh`.
+`napi-host` exports all 155 functions of Node-API 10; 40 of them are exercised by the examples in `scripts/test.sh`.
 Each [release](https://github.com/qalqi/headless-hermes-jsi-node-api/releases) attaches `node-api-conformance.md` and `.json`: for every function, the Node-API version it arrived in, whether `napi-host` exports it, which tested examples call it, and the known differences (external strings are always copied; `napi_adjust_external_memory` only keeps a count).
 <!-- /facts:conformance -->
 
@@ -224,32 +227,29 @@ Each [release](https://github.com/qalqi/headless-hermes-jsi-node-api/releases) a
 | Engine | Tests | Result | Known differences |
 |---|---|---|---|
 | `hermes` | 3 | pass | — |
-| `node` | 3 | pass | — |
+| `node-20` | 3 | pass | — |
+| `node-22` | 3 | pass | — |
+| `node-24` | 3 | pass | — |
 | `bun` | 3 | pass, 1 known-diff | `bun-external-arraybuffer-is-shared` |
-| `electron` | 3 | pending (3) — not run here | — |
+| `deno` | 3 | pass | — |
+| `electron` | 3 | pass, 1 known-diff | `electron-external-buffers-not-allowed` |
+| `wasm-node` | 3 | 1 pass, 2 pending (uses pthreads and threadsafe functions: needs an emnapi wasm threads build) | — |
+| `wasm-bun` | 3 | 1 pass, 2 pending (uses pthreads and threadsafe functions: needs an emnapi wasm threads build) | — |
+| `wasm-deno` | 3 | 1 pass, 2 pending (uses pthreads and threadsafe functions: needs an emnapi wasm threads build) | — |
 
 Each test set (`.headless/verify.json`) runs the *same* `.node` on every listed engine; a row that hits a documented Node-API behavioral difference is **known-difference**, not a failure. See [`docs/engine-matrix.md`](docs/engine-matrix.md) and [`engines/known-differences.json`](npm/headless-hermes/engines/known-differences.json).
 <!-- /facts:engines -->
 
 <!-- facts:badge -->
 <!-- headless-hermes engine-verification badge (generated; do not hand-edit) -->
-**Verified on hermes (`64d47e223980`) · node (`v22.20.0`) · bun (`1.1.33`)** — bun: 1 known difference(s) (electron pending — not run here)
+**Verified on hermes · node-20 · node-22 · node-24 · deno · bun · electron** — bun: 1 known difference(s); electron: 1 known difference(s) (wasm-node: 2 of 3 pending; wasm-bun: 2 of 3 pending; wasm-deno: 2 of 3 pending)
 
-<!-- generated endpoint: `verified | verified on hermes · node · bun (bun known)` (green) -->
+<!-- generated endpoint: `verified | verified on hermes · node-20 · node-22 · node-24 · deno · bun · electron (bun known, electron known)` (green) -->
 A failing engine can never yield a green badge; a pending engine is disclosed, never claimed as verified.
 <!-- /facts:badge -->
 
 <!-- facts:rn-node-api -->
-Running `react-native-node-api`'s 24 addon examples/tests against this host: 20 pass, 4 known issues, 0 known issues no longer happen, 0 new failures.
-
-| Example / test | Status | Why |
-|---|---|---|
-| `1-getting-started/7_factory_wrap/node-addon-api` | known: `needs-libuv-7-factory-wrap` | needs-libuv |
-| `2-js-to-native-conversion/8_passing_wrapped/node-addon-api` | known: `needs-libuv-8-passing-wrapped` | needs-libuv |
-| `react-native-node-api/buffers` | known: `buffer-tostring` | host-semantic-difference |
-| `react-native-node-api/threadsafe-function` | known: `tsfn-teardown-hang` | upstream-bug: [meta/hermes#2364](https://github.com/meta/hermes/issues/2364) |
-
-Each run keeps its output in the CI `rn-node-api-compat` artifact: `work/<test>/node.out`, `napi-host.out` and `build.log`.
+The `react-native-node-api` compatibility results and known issues are generated into this table from `out/rn-node-api/run/rn-node-api-compat.json` (built in CI); regenerate the README after a build to populate it.
 <!-- /facts:rn-node-api -->
 
 ### react-native-node-api's tests, headless, on every commit
@@ -257,13 +257,13 @@ Each run keeps its output in the CI `rn-node-api-compat` artifact: `work/<test>/
 [react-native-node-api](https://github.com/callstackincubator/react-native-node-api) (Callstack Incubator) brings Node-API addons to React Native apps on iOS and Android, on Hermes' Node-API. Its
 test suite (the nodejs/node-addon-examples it selected, plus four tests of its own) runs inside a React Native app on
 a simulator or device. CI here runs the same suite with no app at all: it builds every addon for the machine, runs
-the same `.node` file on `napi-host` and on Node, and compares output and exit code.
+the same `.node` file on `hermes-napi-host` and on Node, and compares output and exit code.
 
 - **20 of 24 behave exactly as on Node.** That includes react-native-node-api's own `async` and `module-register`
   tests, and its `threadsafe-function` test except the one part a Hermes bug blocks.
 - **The other 4 are explained, each with a reason and a repro:**
   - two examples need libuv (react-native-node-api leaves them out too);
-  - `buffers` checks React Native's buffer behaviour (a plain `Uint8Array`), which `napi-host` passes and Node doesn't;
+  - `buffers` checks React Native's buffer behaviour (a plain `Uint8Array`), which `hermes-napi-host` passes and Node doesn't;
   - one is a **Hermes bug these runs found**: thread-safe function teardown hangs when a producer is blocked. It is
     reproduced with Hermes alone and reported upstream as
     [meta/hermes#2364](https://github.com/meta/hermes/issues/2364).
@@ -290,7 +290,7 @@ npm picks the one for your machine; you only ever install `@qalqi/headless-herme
 const hermes = require('@qalqi/headless-hermes');
 hermes.includeDir();     // headers
 hermes.libDir();         // libhermesvm
-hermes.bin('napi-host'); // path to a tool
+hermes.bin('hermes-napi-host'); // path to a tool
 hermes.cmakeDir();       // find_package(headless_hermes)
 hermes.pkgConfigDir();   // pkg-config headless-hermes
 hermes.buildInfo();      // { version, platform, hermes: { commit, bytecodeVersion, … }, nodeApi: { version } }
@@ -315,7 +315,7 @@ and with them `headless_hermes::napi`, for a Node-API host of your own.
 ## Which Hermes?
 
 <!-- facts:hermes -->
-Currently pinned to Hermes `static_h` [`64d47e223980`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd): HBC bytecode version 100.
+Currently pinned to Hermes `static_h` [`64d47e223980`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd): HBC bytecode version: run `hermes --version`.
 <!-- /facts:hermes -->
 
 That is ahead of every React Native release so far: an app's JavaScript runs here, but its precompiled `.hbc` files
@@ -343,20 +343,20 @@ Only need `hermesc` to compile bytecode for a React Native release build? Use Me
 Same Hermes as 0.2.1: `static_h` [`64d47e22`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd)
 (2026-11-30), bytecode 100.
 
-- **[react-native-node-api](https://github.com/callstackincubator/react-native-node-api)'s addon tests run in CI** on `napi-host` and on Node, with the same `.node` files: its
+- **[react-native-node-api](https://github.com/callstackincubator/react-native-node-api)'s addon tests run in CI** on `hermes-napi-host` and on Node, with the same `.node` files: its
   node-addon-examples list and its own four tests. 20 of 24 match Node; the 4 others are known issues, each with a
   category and a repro. One is a Hermes bug found this way, reported as
   [meta/hermes#2364](https://github.com/meta/hermes/issues/2364).
 - **Agent channel.** `npx headless-hermes init` adds an MCP server (`npx headless-hermes mcp`), two skills (verify,
-  port) and a CI workflow to a project; `npx napi-host --verify .headless/verify.json` replays the recorded tests
+  port) and a CI workflow to a project; `npx hermes-napi-host --verify .headless/verify.json` replays the recorded tests
   against their golden output, with no AI in CI.
 - **`headless-hermes doctor`** checks this machine's build against a React Native project: the bytecode version its
   `hermesc` writes, and the Node-API versions its addons declare.
 - **`buildInfo()`** returns the build's provenance as an object; CMake `find_package(headless_hermes)` and pkg-config
   files come with each platform package.
-- **Exit codes and `--json`** for `napi-host` and `hermes-jsi-run`: 0 ran, 1 JavaScript error, 2 host error.
+- **Exit codes and `--json`** for `hermes-napi-host` and `hermes-jsi-host`: 0 ran, 1 JavaScript error, 2 host error.
   `process.exitCode` sets the exit code, as in Node.
-- **`setImmediate` / `clearImmediate`** in `napi-host`.
+- **`setImmediate` / `clearImmediate`** in `hermes-napi-host`.
 - **The Node-API examples run on Node too**, in CI, with the same expected output.
 
 ## What's new in 0.2.1
@@ -370,7 +370,7 @@ Same Hermes as 0.2.1: `static_h` [`64d47e22`](https://github.com/facebook/hermes
   - finalizers after `gc()`;
   - env cleanup hooks.
 
-  Each prints the same output on `napi-host` as on Node.
+  Each prints the same output on `hermes-napi-host` as on Node.
 - **Memory-checked.** The addon examples and their stress variants (8 threads × 256 calls) run under
   AddressSanitizer/LeakSanitizer and Valgrind in CI.
 - **A Node-API conformance table** comes with every release: `node-api-conformance.md` and `.json`. All 155 functions

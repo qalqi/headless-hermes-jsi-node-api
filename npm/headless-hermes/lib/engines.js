@@ -265,7 +265,9 @@ function svgMarkdown(matrix, clean, known, failed, pending, green) {
     const list = [...clean, ...known].join(' \u00b7 ') || 'n/a';
     let body = `**Verified on ${list}**`;
     if (known.length) body += ` \u2014 ${known.map((e) => `${e}: ${matrix.engines[e].tally.knownDifference} known difference(s)`).join('; ')}`;
-    if (pending.length) body += ` (${pending.join(', ')} pending \u2014 not run here)`;
+    // An engine that ran some tests and has others pending is not the same as one that couldn't run at all.
+    const part = (e) => { const t = matrix.engines[e].tally; return t.pass + t.knownDifference > 0 ? `${e}: ${t.pending} of ${t.total} pending` : `${e} pending \u2014 not run here`; };
+    if (pending.length) body += ` (${pending.map(part).join('; ')})`;
     lines.push(body);
   } else {
     let body = `**Unverified** \u2014 ${failed.map((e) => `${e} failing`).join('; ')}`;
