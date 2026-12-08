@@ -27,6 +27,15 @@ expect "packaged hermes-jsi-run" jsi-run "$h/bin/hermes-jsi-run" "$root/jsi-run/
 expect "packaged napi-host" napi-hello "$h/bin/napi-host" "$root/napi-addons/hello/demo.js" "$work/hello.node"
 expect "packaged napi-host: require" napi-require "$h/bin/napi-host" "$root/napi-host/require-demo/main.js" -- "$work/hello.node"
 
+# hermes-nitro-host, when packaged (Linux): a Nitro module built from the archive alone (include/NitroModules,
+# include/jsi, lib/libNitroModules), run by the packaged host.
+if [ -x "$h/bin/hermes-nitro-host" ]; then
+  "$CXX" -std=c++20 "${shared[@]}" "$root/nitro-host/example/HybridMath.cpp" -I"$h/include/NitroModules" -I"$h/include" \
+    -I"$h/include/jsi" -L"$h/lib" -lNitroModules -lhermesvm -Wl,-rpath,"$h/lib" -o "$work/libnitromath.$so"
+  expect "packaged hermes-nitro-host, a module built from the archive" nitro-host "$h/bin/hermes-nitro-host" \
+    "$root/nitro-host/example/demo.js" "$work/libnitromath.$so"
+fi
+
 # Built from the archive alone: hermes-jsi-run (JSI and libhermesvm) ...
 embed() { { printf 'R"JSLIB('; cat "$1"; printf ')JSLIB"\n'; } > "$2"; }
 embed "$root/jsi-run/jslib.js" "$work/jslib.js.inc"

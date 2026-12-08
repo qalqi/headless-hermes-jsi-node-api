@@ -51,6 +51,14 @@ done
 for t in jsi-run/hermes-jsi-host napi-host/hermes-napi-host nitro-host/hermes-nitro-host; do
   [ -x "$demos/$t" ] && cp "$demos/$t" "$out/bin/"
 done
+# hermes-nitro-host (Linux for now): Nitro's core as libNitroModules, its headers as <NitroModules/X.hpp> (the layout
+# nitrogen's generated code includes) so a module builds against this archive, and Nitro's license (MIT).
+if [ -x "$demos/nitro-host/hermes-nitro-host" ]; then
+  cp -P "$demos"/nitro-host/libNitroModules.$so* "$out/lib/"
+  mkdir -p "$out/include/NitroModules" && cp "$demos"/nitro-host/include/NitroModules/* "$out/include/NitroModules/"
+  cp "$demos/nitro-host/LICENSE-nitro-modules" "$out/"
+  nitro_version="$(cat "$demos/nitro-host/NITRO_VERSION" 2>/dev/null || echo unknown)"
+fi
 # The hosts' old names, for scripts and users that run them (hermes-jsi-run, napi-host).
 ( cd "$out/bin" && { [ -e hermes-jsi-host ] && ln -sf hermes-jsi-host hermes-jsi-run; [ -e hermes-napi-host ] && ln -sf hermes-napi-host napi-host; true; } )
 
@@ -64,6 +72,7 @@ Build type:    ${BUILD_TYPE:-Release}
 Built by:      headless-hermes-jsi-node-api scripts/build-hermes.sh and scripts/package.sh
 Hermes is licensed under MIT (LICENSE-hermes); the packaging scripts under Apache-2.0 (LICENSE).
 INFO
+[ -n "${nitro_version:-}" ] && echo "Nitro Modules: react-native-nitro-modules $nitro_version (MIT, LICENSE-nitro-modules), for hermes-nitro-host" >> "$out/BUILD-INFO.txt"
 
 "$root/scripts/package-config.sh" "$out" "$os-$arch"
 
