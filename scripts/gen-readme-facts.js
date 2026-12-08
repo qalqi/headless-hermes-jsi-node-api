@@ -268,7 +268,7 @@ function blockNpmPlatforms(f) {
   }
   lines.push('');
   lines.push('Each has `bin/` (`hermes`, `hermesc`, `hermes-napi-host`, `hermes-jsi-host`, and on Linux `hermes-nitro-host`), `lib/libhermesvm` and `include/` ' +
-    '(JSI, Hermes, Node-API, `headless_hermes.h`).');
+    '(JSI, Hermes, Node-API, `headless_hermes.h`); on Linux also `lib/libNitroModules` and `include/NitroModules/`.');
   lines.push('npm picks the one for your machine; you only ever install `@qalqi/headless-hermes`.');
   return lines;
 }

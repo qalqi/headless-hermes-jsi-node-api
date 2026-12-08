@@ -11,7 +11,7 @@ behind so CI can replay it with no AI. This skill does **no porting**; it only
 proves things work and records the result.
 
 ## Tools (from the headless-hermes MCP server)
-- `build_info` — engine commit, the bytecode version its `hermesc` writes, N-API version.
+- `build_info` — engine commit, the bytecode version its `hermesc` writes, N-API version, and `hosts`: which Hermes host per module API this platform has.
 - `napi_run` — load a `.node` + run a test script on `hermes-napi-host`; returns stdout/stderr/exit.
 - `napi_conformance` — the 155-function catalog + known differences.
 - `manifest_write` — save/update `.headless/verify.json`.
@@ -22,6 +22,8 @@ proves things work and records the result.
    `npx headless-hermes doctor` in it: it compares the bytecode version the app's
    `hermesc` writes with this build's and says whether precompiled `.hbc` files
    load. Report a mismatch; don't guess React Native compatibility from a commit.
+   Check `hosts` for the module's API before planning runs: a `source-only` host
+   (e.g. `hermes-nitro-host` on macOS) has to be built first; say so and give its `how`.
 2. **Find the addon + tests.** Locate the built `.node` (search `build/`,
    `out/`, `lib/`, `prebuilds/`) and the project's test entry points
    (`test/`, `__tests__/`, `*.spec.js`, or a script the README names).
