@@ -48,8 +48,11 @@ Objective-C or Java half of a module needs the app.
 [Polygen](https://github.com/callstackincubator/polygen) gives it one: each `.wasm` is compiled ahead of time to C
 (`wasm2c`) and served through a C++ TurboModule. `hermes-wasm-host` will be that, headless. Polygen is outdated
 today (0.2.1 targets React Native 0.75 and pins `wasm2c` 1.0.36; no change since June 2025), so we'll add it once
-Polygen is updated. Until then, the Node-API addons' wasm builds (emnapi) run on Node, Bun and Deno: the `wasm-*`
-rows of the engine table under [Node.js addons, on Hermes](#nodejs-addons-on-hermes).
+Polygen is updated.
+
+Today, wasm runs off Hermes: the Node-API addons' wasm builds (emnapi, threads included) run on Node, Bun and Deno,
+the `wasm-*` rows of the engine table under [Node.js addons, on Hermes](#nodejs-addons-on-hermes). On Hermes,
+`hermes-wasm-host` is planned.
 
 ### One command: `headless-hermes host`
 
@@ -86,7 +89,8 @@ $ npx headless-hermes host --engine node --api wasm demo.js ./async_addon.mjs
 | `node`, `bun`, `deno` | the engine | the engine | — | — |
 | `electron` | the engine | — | — | — |
 
-JSI and Nitro exist only on React Native's engines, so they're Hermes-only here. `--api wasm` needs emnapi's
+JSI and Nitro exist only on React Native's engines, so they're Hermes-only here. Electron's `wasm` cell is empty
+because the matrix has no Electron wasm row yet, not because Electron can't run it. `--api wasm` needs emnapi's
 runtime in your project: `npm i @emnapi/runtime`.
 
 The hosts are named `hermes-<api>-host` from 0.4.0. The names before (`napi-host`, `hermes-jsi-run`) keep working;
@@ -133,7 +137,7 @@ default `hermes-compiler`:
 ```console
 $ npx headless-hermes doctor
 ok    platform      linux-x64: node_modules/@qalqi/headless-hermes-linux-x64
-ok    build         @qalqi/headless-hermes 0.2.1, Hermes static_h 64d47e223980, Node-API 10
+ok    build         @qalqi/headless-hermes 0.4.0, Hermes static_h 64d47e223980, Node-API 10
 ok    tools         hermes runs; HBC bytecode version 100
 info  react-native  react-native 0.85.3 in package.json (not installed)
 warn  bytecode      the app's hermesc (hermes-compiler 250829098.0.10) writes bytecode 98, this Hermes runs 100: run the .js sources here, not .hbc files, or use a @qalqi/headless-hermes release on bytecode 98
@@ -272,7 +276,8 @@ is a Promise: true
 const math = NitroModulesProxy.createHybridObject('Math');
 ```
 
-Built against `react-native-nitro-modules` 0.37 from npm (0.36 too). It isn't in the npm package yet; build it from
+Built against `react-native-nitro-modules` 0.37 from npm (0.36 too). From 0.4.1 the Linux packages (x64, arm64) carry
+it, with `libNitroModules` and Nitro's headers; on macOS, build it from
 [nitro-host/](https://github.com/qalqi/headless-hermes-jsi-node-api/tree/main/nitro-host), which has the whole example.
 
 ## Node.js addons, on Hermes
@@ -300,12 +305,12 @@ The host runs the event loop addons need, and they behave as on Node:
 example in the repository prints the same output on `hermes-napi-host` as on Node.
 
 <!-- facts:sanitizers -->
-Memory-checked in CI (the `napi-asan` workflow): the C addon examples (the C addon examples) and their stress variants run under AddressSanitizer/LeakSanitizer and Valgrind. `napi-host` and its C addons are instrumented; the pinned Hermes is whole-archived in and uninstrumented, so a gate fails only when a leak points at this project's source (not the engine's GC heap).
+Memory-checked in CI (the `napi-asan` workflow): the C addon examples and their stress variants run under AddressSanitizer/LeakSanitizer and Valgrind. `hermes-napi-host` and its C addons are instrumented; the pinned Hermes is whole-archived in and uninstrumented, so a gate fails only when a leak points at this project's source (not the engine's GC heap).
 <!-- /facts:sanitizers -->
 
 <!-- facts:conformance -->
-`napi-host` exports all 155 functions of Node-API 10; 42 of them are exercised by the examples in `scripts/test.sh`.
-Each [release](https://github.com/qalqi/headless-hermes-jsi-node-api/releases) attaches `node-api-conformance.md` and `.json`: for every function, the Node-API version it arrived in, whether `napi-host` exports it, which tested examples call it, and the known differences (external strings are always copied; `napi_adjust_external_memory` only keeps a count).
+`hermes-napi-host` exports all 155 functions of Node-API 10; 42 of them are exercised by the examples in `scripts/test.sh`.
+Each [release](https://github.com/qalqi/headless-hermes-jsi-node-api/releases) attaches `node-api-conformance.md` and `.json`: for every function, the Node-API version it arrived in, whether `hermes-napi-host` exports it, which tested examples call it, and the known differences (external strings are always copied; `napi_adjust_external_memory` only keeps a count).
 <!-- /facts:conformance -->
 
 <!-- facts:engines -->
@@ -376,7 +381,7 @@ No app build, no simulator. The full table is in each CI run's summary.
 | Linux arm64 | [`@qalqi/headless-hermes-linux-arm64`](https://www.npmjs.com/package/@qalqi/headless-hermes-linux-arm64) |
 | macOS arm64 | [`@qalqi/headless-hermes-darwin-arm64`](https://www.npmjs.com/package/@qalqi/headless-hermes-darwin-arm64) |
 
-Each has `bin/` (`hermes`, `hermesc`, `hermes-jsi-run`, `napi-host`), `lib/libhermesvm` and `include/` (JSI, Hermes, Node-API, `headless_hermes.h`).
+Each has `bin/` (`hermes`, `hermesc`, `hermes-napi-host`, `hermes-jsi-host`, and on Linux `hermes-nitro-host`), `lib/libhermesvm` and `include/` (JSI, Hermes, Node-API, `headless_hermes.h`).
 npm picks the one for your machine; you only ever install `@qalqi/headless-hermes`.
 <!-- /facts:npm-platforms -->
 
