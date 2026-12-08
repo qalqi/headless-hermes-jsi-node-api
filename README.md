@@ -118,7 +118,7 @@ JSI and Node-API (`API/napi`, Node-API version 10). CI rebuilds it weekly, and t
 the scripts at it:
 
 <!-- facts:hermes -->
-Currently pinned to Hermes `static_h` [`64d47e223980`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd): HBC bytecode version: run `hermes --version`.
+Currently pinned to Hermes `static_h` [`64d47e223980`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd): HBC bytecode version 100.
 <!-- /facts:hermes -->
 
 ```sh

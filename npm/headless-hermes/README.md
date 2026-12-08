@@ -219,7 +219,7 @@ Memory-checked in CI (the `napi-asan` workflow): the C addon examples (the C add
 <!-- /facts:sanitizers -->
 
 <!-- facts:conformance -->
-`napi-host` exports all 155 functions of Node-API 10; 40 of them are exercised by the examples in `scripts/test.sh`.
+`napi-host` exports all 155 functions of Node-API 10; 42 of them are exercised by the examples in `scripts/test.sh`.
 Each [release](https://github.com/qalqi/headless-hermes-jsi-node-api/releases) attaches `node-api-conformance.md` and `.json`: for every function, the Node-API version it arrived in, whether `napi-host` exports it, which tested examples call it, and the known differences (external strings are always copied; `napi_adjust_external_memory` only keeps a count).
 <!-- /facts:conformance -->
 
@@ -249,7 +249,16 @@ A failing engine can never yield a green badge; a pending engine is disclosed, n
 <!-- /facts:badge -->
 
 <!-- facts:rn-node-api -->
-The `react-native-node-api` compatibility results and known issues are generated into this table from `out/rn-node-api/run/rn-node-api-compat.json` (built in CI); regenerate the README after a build to populate it.
+Running `react-native-node-api`'s 24 addon examples/tests against this host: 20 pass, 4 known issues, 0 known issues no longer happen, 0 new failures.
+
+| Example / test | Status | Why |
+|---|---|---|
+| `1-getting-started/7_factory_wrap/node-addon-api` | known: `needs-libuv-7-factory-wrap` | needs-libuv |
+| `2-js-to-native-conversion/8_passing_wrapped/node-addon-api` | known: `needs-libuv-8-passing-wrapped` | needs-libuv |
+| `react-native-node-api/buffers` | known: `buffer-tostring` | host-semantic-difference |
+| `react-native-node-api/threadsafe-function` | known: `tsfn-teardown-hang` | upstream-bug: [meta/hermes#2364](https://github.com/meta/hermes/issues/2364) |
+
+Each run keeps its output in the CI `rn-node-api-compat` artifact: `work/<test>/node.out`, `napi-host.out` and `build.log`.
 <!-- /facts:rn-node-api -->
 
 ### react-native-node-api's tests, headless, on every commit
@@ -315,7 +324,7 @@ and with them `headless_hermes::napi`, for a Node-API host of your own.
 ## Which Hermes?
 
 <!-- facts:hermes -->
-Currently pinned to Hermes `static_h` [`64d47e223980`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd): HBC bytecode version: run `hermes --version`.
+Currently pinned to Hermes `static_h` [`64d47e223980`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd): HBC bytecode version 100.
 <!-- /facts:hermes -->
 
 That is ahead of every React Native release so far: an app's JavaScript runs here, but its precompiled `.hbc` files
