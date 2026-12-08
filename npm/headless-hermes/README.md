@@ -437,6 +437,18 @@ so each tarball links to the run and source that built it.
 Only need `hermesc` to compile bytecode for a React Native release build? Use Meta's
 [`hermes-compiler`](https://www.npmjs.com/package/hermes-compiler). This package is for running and embedding Hermes.
 
+## What's new in 0.4.1
+
+Same Hermes as 0.4.0: `static_h` [`64d47e22`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd)
+(2026-11-30), bytecode 100.
+
+- **`hermes-nitro-host` in the Linux packages** (x64, arm64), with `lib/libNitroModules`, `include/NitroModules/` and
+  Nitro's license, built against `react-native-nitro-modules` 0.37.2. Each release builds a HybridObject module from
+  the archive alone and runs it on the packaged host. macOS: build it from `nitro-host/` for now.
+- **The platform packages carry the `hermes-<api>-host` names.** 0.4.0's carried only the old names; the bin aliases
+  made both work, and still do.
+- README fixes: the packaged bin names, the doctor sample, the wasm note (what runs today, what's planned).
+
 ## What's new in 0.4.0
 
 Same Hermes as 0.3.0: `static_h` [`64d47e22`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd)

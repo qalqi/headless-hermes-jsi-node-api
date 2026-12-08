@@ -222,6 +222,7 @@ packaging change between releases even when Hermes doesn't. Each release names t
 | Release | Hermes (`static_h`) | HBC bytecode |
 |---|---|---|
 | 0.3.0 | [`64d47e22`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd) (2026-11-30) | 100 |
+| 0.4.1 | [`64d47e22`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd) (2026-11-30) | 100 |
 | 0.4.0 | [`64d47e22`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd) (2026-11-30) | 100 |
 | 0.2.1 | [`64d47e22`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd) (2026-11-30) | 100 |
 | 0.2.0 | [`d41288df`](https://github.com/facebook/hermes/commit/d41288df5432666c832abc2b2d8d53a14c1ec3de) (2026-11-26) | 100 |
