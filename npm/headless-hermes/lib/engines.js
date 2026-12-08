@@ -63,7 +63,9 @@ function engineVersion(engine) {
     } catch { return null; }
   }
   try {
-    const r = spawnSync(engineBin(engine), ['--version'], { encoding: 'utf8', timeout: 15000 });
+    // Electron prints its version as Node does only in Node mode; otherwise it starts Chromium.
+    const env = engine === 'electron' ? Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' }) : process.env;
+    const r = spawnSync(engineBin(engine), ['--version'], { encoding: 'utf8', timeout: 15000, env });
     const out = `${r.stdout || ''}\n${r.stderr || ''}`.trim();
     return out ? out.split('\n')[0] : null;
   } catch { return null; }

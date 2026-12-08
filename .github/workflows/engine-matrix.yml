@@ -87,7 +87,14 @@ jobs:
             node) : ;;          # provided by setup-node
             electron)
                   npm i --no-audit --no-fund "electron@$ELECTRON_VERSION"
-                  echo "HH_ELECTRON=$(node -e 'console.log(require("path").join(process.cwd(),"node_modules",".bin","electron"))')" >> "$GITHUB_ENV" ;;
+                  # The real binary, not the .bin wrapper (a Node script that spawns it as a child).
+                  bin="$(node -e 'console.log(require("electron"))')"
+                  # Ubuntu 24.04 runners: chrome-sandbox must be root-owned setuid, or Electron aborts at start.
+                  sudo chown root:root "$(dirname "$bin")/chrome-sandbox"
+                  sudo chmod 4755 "$(dirname "$bin")/chrome-sandbox"
+                  echo "HH_ELECTRON=$bin" >> "$GITHUB_ENV"
+                  # Fail here in seconds, with the reason, rather than in 120 s timeouts per test.
+                  ELECTRON_RUN_AS_NODE=1 timeout 30 "$bin" -e 'console.log("electron", process.versions.electron, "node", process.versions.node)' ;;
             bun) npm i -g "bun@$BUN_VERSION" ;;
             hermes) : ;;        # napi-host comes from the installed platform package
           esac
