@@ -85,7 +85,7 @@ jobs:
         run: |
           case "${{ matrix.engine }}" in
             node) : ;;          # provided by setup-node
-            electron) |
+            electron)
                   npm i --no-audit --no-fund "electron@$ELECTRON_VERSION"
                   echo "HH_ELECTRON=$(node -e 'console.log(require("path").join(process.cwd(),"node_modules",".bin","electron"))')" >> "$GITHUB_ENV" ;;
             bun) npm i -g "bun@$BUN_VERSION" ;;
