@@ -7,7 +7,12 @@
 //   deno run -A engines/wasm-run.cjs <script>
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { getDefaultContext } = require('@emnapi/runtime');
+let getDefaultContext;
+try { ({ getDefaultContext } = require('@emnapi/runtime')); }
+catch {
+  console.error('wasm addons need emnapi\'s runtime next to your project: npm i @emnapi/runtime');
+  process.exit(2);
+}
 
 globalThis.print = (...args) => console.log(...args);
 
