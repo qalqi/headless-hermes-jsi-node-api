@@ -140,6 +140,7 @@ $ npx headless-hermes doctor
 ok    platform      linux-x64: node_modules/@qalqi/headless-hermes-linux-x64
 ok    build         @qalqi/headless-hermes 0.4.1, Hermes static_h 64d47e223980, Node-API 10
 ok    tools         hermes runs; HBC bytecode version 100
+ok    hosts         napi ok · jsi ok · nitro ok · wasm planned
 info  react-native  react-native 0.85.3 in package.json (not installed)
 warn  bytecode      the app's hermesc (hermes-compiler 250829098.0.10) writes bytecode 98, this Hermes runs 100: run the .js sources here, not .hbc files, or use a @qalqi/headless-hermes release on bytecode 98
 info  node-api      no installed package declares Node-API versions (binary.napi_versions)
