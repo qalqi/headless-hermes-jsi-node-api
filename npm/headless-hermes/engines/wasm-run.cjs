@@ -7,6 +7,22 @@
 //   deno run -A engines/wasm-run.cjs <script>
 const path = require('path');
 const { pathToFileURL } = require('url');
+
+// emnapi keeps the process alive while async work or a threadsafe function is pending by ref()ing a
+// MessagePort. Node holds the loop for a ref()ed port; Deno only for one that has a listener, so on
+// Deno the process exits with the work still running. Give the port a no-op listener when it is
+// ref()ed (unref() still releases it). Before @emnapi/runtime loads: it takes MessageChannel then.
+if (typeof Deno !== 'undefined' && typeof MessageChannel === 'function') {
+  const Base = MessageChannel;
+  globalThis.MessageChannel = class extends Base {
+    constructor() {
+      super();
+      const port = this.port1;
+      const ref = port.ref && port.ref.bind(port);
+      if (ref) port.ref = () => { if (!port.onmessage) port.onmessage = () => {}; ref(); };
+    }
+  };
+}
 const { getDefaultContext } = require('@emnapi/runtime');
 
 globalThis.print = (...args) => console.log(...args);

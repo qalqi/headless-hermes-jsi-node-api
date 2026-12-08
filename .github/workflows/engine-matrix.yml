@@ -23,9 +23,9 @@ permissions:
 # the hermes row, its prebuilt napi-host. Bump deliberately.
 env:
   HH_PKG: "@qalqi/headless-hermes@0.3.0"
-  BUN_VERSION: "1.1.33"
+  BUN_VERSION: "1.4.0"
   ELECTRON_VERSION: "33.4.11"
-  DENO_VERSION: "2.1.4"
+  DENO_VERSION: "2.9.8"
   EMNAPI_VERSION: "1.11.3"
   # emnapi 1.11.3 calls the getUnsharedTextDecoderView macro: Emscripten 6.0.0 has it, 6.0.4 and 7.0 don't.
   EMSDK_VERSION: "6.0.0"

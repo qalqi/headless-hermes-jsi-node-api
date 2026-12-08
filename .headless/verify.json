@@ -45,7 +45,7 @@
       "script": "napi-addons/async/demo.js",
       "addon": "build/napi-addons/async/async_addon.node",
       "expected": "expected/napi-async.txt",
-      "wasmPending": "uses pthreads and threadsafe functions: needs an emnapi wasm threads build"
+      "wasmAddon": "build/wasm-addons/async/async_addon.mjs"
     },
     {
       "engines": [
@@ -61,7 +61,7 @@
       "script": "napi-addons/lifecycle/lifecycle.js",
       "addon": "build/napi-addons/lifecycle/lifecycle.node",
       "expected": "expected/napi-lifecycle.txt",
-      "wasmPending": "uses pthreads and threadsafe functions: needs an emnapi wasm threads build"
+      "wasmAddon": "build/wasm-addons/lifecycle/lifecycle.mjs"
     }
   ],
   "note": "Engine-agnostic verify manifest. Each test lists the engines it runs on (or uses `defaultEngines`); a legacy manifest with no engine fields runs Hermes only. The addon is the *built* .node (build/napi-addons/...), loaded by every engine; scripts and goldens are source-relative to the repo root. Documented Node-API behavioral differences live in npm/headless-hermes/engines/known-differences.json, so a row that hits one is reported as known-difference, not a failure. Electron runs its main process (Node-like); renderer/contextIsolation are out of scope. A failing engine can never yield a green badge."

@@ -101,26 +101,42 @@ function goldenOf(t, cwd) {
   return { p, want };
 }
 
-// One (engine, test) run on a non-Hermes engine. Returns {status, stdout, stderr, exitCode, note}.
-function runForeign(engine, t, cwd, known) {
+// The command that runs <script> on a non-Hermes engine (node, bun, deno, electron, wasm-<host>), with
+// `addons` (.node) or `wasmAddons` (emnapi .mjs) set as globals named after each file, as the Hermes
+// hosts do. Shared by verify (runForeign) and `headless-hermes host`.
+function foreignCommand(engine, script, { addons = [], wasmAddons = [], args: scriptArgs = [], gc = false } = {}) {
   const wasm = engine.startsWith('wasm-');
   const host = wasm ? engine.slice('wasm-'.length) : engine;
-  if (wasm && !t.wasmAddon) {
-    return { status: 'pending', exitCode: null, stdout: '', stderr: '', note: t.wasmPending || 'no wasm build of this addon yet' };
-  }
   const bin = engineBin(host);
   const args = [];
   if (wasm) {
     const entry = path.join(ROOT, 'engines', 'wasm-run.cjs');
-    if (host === 'deno') args.push('run', '-A', entry, t.script);
-    else args.push(entry, t.script);
-  } else if (engine === 'bun') args.push('--preload', preloadPath(), t.script);
-  else if (engine === 'deno') args.push('run', '-A', path.join(ROOT, 'engines', 'deno-run.cjs'), t.script);
-  else args.push('--require', preloadPath(), t.script);
-  if (t.args && t.args.length) args.push('--', ...t.args);
-  const env = Object.assign({}, process.env, wasm ? { HH_WASM_ADDONS: t.wasmAddon } : { HH_ADDONS: t.addon || '' });
-  if (engine === 'node' && t.gc) env.NODE_OPTIONS = `${env.NODE_OPTIONS || ''} --expose-gc`.trim();
+    if (host === 'deno') args.push('run', '-A', entry, script);
+    else args.push(entry, script);
+  } else if (engine === 'bun') args.push('--preload', preloadPath(), script);
+  else if (engine === 'deno') args.push('run', '-A', path.join(ROOT, 'engines', 'deno-run.cjs'), script);
+  else args.push('--require', preloadPath(), script);
+  if (scriptArgs && scriptArgs.length) args.push('--', ...scriptArgs);
+  const env = Object.assign({}, process.env, wasm
+    ? { HH_WASM_ADDONS: wasmAddons.join(path.delimiter) }
+    : { HH_ADDONS: addons.join(path.delimiter) });
+  if (engine === 'node' && gc) env.NODE_OPTIONS = `${env.NODE_OPTIONS || ''} --expose-gc`.trim();
   if (engine === 'electron') env.ELECTRON_RUN_AS_NODE = '1';
+  return { bin, args, env };
+}
+
+// One (engine, test) run on a non-Hermes engine. Returns {status, stdout, stderr, exitCode, note}.
+function runForeign(engine, t, cwd, known) {
+  const wasm = engine.startsWith('wasm-');
+  if (wasm && !t.wasmAddon) {
+    return { status: 'pending', exitCode: null, stdout: '', stderr: '', note: t.wasmPending || 'no wasm build of this addon yet' };
+  }
+  const { bin, args, env } = foreignCommand(engine, t.script, {
+    addons: wasm ? [] : (t.addon ? [t.addon] : []),
+    wasmAddons: wasm ? [t.wasmAddon] : [],
+    args: t.args,
+    gc: t.gc,
+  });
   const r = spawnSync(bin, args, {
     encoding: 'utf8',
     cwd: t.cwd || cwd,
@@ -278,6 +294,7 @@ function svgMarkdown(matrix, clean, known, failed, pending, green) {
 }
 
 module.exports = {
+  foreignCommand,
   SUPPORTED: ['hermes', 'node', 'bun', 'deno', 'electron', 'wasm-node', 'wasm-bun', 'wasm-deno'],
   testEngines, runMatrix, runOnEngine, badge, engineBin, engineVersion, knownDifferences: loadKnownDifferences,
 };
