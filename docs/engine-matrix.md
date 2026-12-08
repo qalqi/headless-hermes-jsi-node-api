@@ -6,15 +6,18 @@ every native N-API engine that can load a `.node` today, and the results feed a 
 
 ## The engines
 
-The matrix is bounded to **native N-API engines that run a `.node` today** — no wasm, no ESP32, no
-new runtimes:
+The matrix covers the engines that load a Node-API addon: natively (a `.node`), or as wasm through
+emnapi. One CI row per engine and version, keyed by row name (`node-20`, `node-22`, `node-24` are three
+columns):
 
 | Engine | How the orchestrator runs it | Notes |
 |---|---|---|
 | `hermes` | the installed/prebuilt `napi-host` (`lib/verify.js` `runTest`, unchanged) | the beachhead; a Hermes-only manifest is a byte-identical special case |
-| `node` | `node --require <engines/preload.js> <script>` | the Node.js reference |
+| `node` | `node --require <engines/preload.js> <script>` | the Node.js reference; rows for Node 20, 22 and 24 |
 | `bun` | `bun --preload <engines/preload.js> <script>` | the "gate": run first, record any N-API gap, never overclaim |
+| `deno` | `deno run -A <engines/deno-run.cjs> <script>` | Deno 2; it has no `--require`, so the entry loads the preload |
 | `electron` | `ELECTRON_RUN_AS_NODE=1 electron --require <engines/preload.js> <script>` | **main process only**; renderer / `contextIsolation` are out of scope |
+| `wasm-node`, `wasm-bun`, `wasm-deno` | the host runs `<engines/wasm-run.cjs> <script>` | the same C source built to wasm32-emscripten with emnapi (`scripts/engine-matrix-build-wasm.sh`, a test's `wasmAddon`); a test that starts threads is `pending` there until a wasm threads build (`wasmPending` says why) |
 
 `engines/preload.js` is the shipped cross-engine shim: it gives a script what `napi-host` gives it —
 `print()` and a global per `.node` in `HH_ADDONS`. The demos are written to prefer the global and fall
@@ -28,7 +31,7 @@ back to a relative `require`, so the *same file* runs on every engine.
 ```jsonc
 {
   "engine": { "hermesCommit": "64d47e223980", "bytecode": 100 },  // the Hermes pin (unchanged)
-  "defaultEngines": ["hermes", "node", "bun", "electron"],        // top-level default (optional)
+  "defaultEngines": ["hermes", "node", "bun", "deno", "electron"], // top-level default (optional)
   "tests": [
     // per-test `engines` wins over the default:
     { "engines": ["hermes", "node", "bun"], "script": "test/parity.js",
