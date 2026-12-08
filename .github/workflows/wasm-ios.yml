@@ -36,15 +36,16 @@ jobs:
           tar xzf "$f"
           w="$RUNNER_TEMP/wabt-$WABT_VERSION"
           "$w/bin/wasm2c" --version
-          rt="$(dirname "$(find "$w" -name wasm-rt-impl.c | head -1)")"
-          if [ ! -f "$rt/wasm-rt-impl.c" ]; then
-            # Not in the archive: the runtime from the same tag.
-            rt="$RUNNER_TEMP/wasm2c-rt"; mkdir -p "$rt"
-            for x in wasm-rt.h wasm-rt-impl.h wasm-rt-impl.c wasm-rt-mem-impl.c wasm-rt-mem-impl-helper.inc \
-                     wasm-rt-impl-tableops.inc wasm-rt-exceptions.h wasm-rt-exceptions-impl.c; do
+          # The archive splits the runtime (share/wabt/wasm2c/*.c, the headers under include/): gather it in one place.
+          rt="$RUNNER_TEMP/wasm2c-rt"; mkdir -p "$rt"
+          find "$w" -type f \( -name 'wasm-rt*.h' -o -name 'wasm-rt*.c' -o -name 'wasm-rt*.inc' \) -exec cp {} "$rt/" \;
+          for x in wasm-rt.h wasm-rt-impl.h wasm-rt-impl.c wasm-rt-mem-impl.c wasm-rt-mem-impl-helper.inc; do
+            if [ ! -f "$rt/$x" ]; then
+              # Not in the archive: from the same tag.
               curl -fsSL -o "$rt/$x" "https://raw.githubusercontent.com/WebAssembly/wabt/$WABT_VERSION/wasm2c/$x"
-            done
-          fi
+            fi
+          done
+          ls "$rt"
           echo "runtime: $rt"
           echo "WASM2C=$w/bin/wasm2c" >> "$GITHUB_ENV"
           echo "WASM2C_RT=$rt" >> "$GITHUB_ENV"
