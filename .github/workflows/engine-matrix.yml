@@ -146,7 +146,7 @@ jobs:
           echo "--- out/engine-matrix.json ---"
           cat out/engine-matrix.json
 
-      - name: Gate: no engine may genuinely fail (known-difference and pending are allowed)
+      - name: "Gate: no engine may genuinely fail (known-difference and pending are allowed)"
         run: |
           node -e '
             const m = require("./out/engine-matrix.json");
