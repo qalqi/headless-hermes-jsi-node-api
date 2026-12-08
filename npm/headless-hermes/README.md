@@ -44,6 +44,13 @@ module's C++ into Hermes, so you can run and test it on a laptop or in CI:
 Headless means C++: a host runs the module's C++ and the JavaScript that calls it. The Swift, Kotlin,
 Objective-C or Java half of a module needs the app.
 
+**WebAssembly, next: `hermes-wasm-host`.** Hermes has no `WebAssembly`. In an app,
+[Polygen](https://github.com/callstackincubator/polygen) gives it one: each `.wasm` is compiled ahead of time to C
+(`wasm2c`) and served through a C++ TurboModule. `hermes-wasm-host` will be that, headless. Polygen is outdated
+today (0.2.1 targets React Native 0.75 and pins `wasm2c` 1.0.36; no change since June 2025), so we'll add it once
+Polygen is updated. Until then, the Node-API addons' wasm builds (emnapi) run on Node, Bun and Deno: the `wasm-*`
+rows of the engine table under [Node.js addons, on Hermes](#nodejs-addons-on-hermes).
+
 The hosts are named `hermes-<api>-host` from 0.4.0. The names before (`napi-host`, `hermes-jsi-run`) keep working;
 0.3.0 and earlier ship only those.
 
