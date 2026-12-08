@@ -17,6 +17,11 @@
 //                  out/rn-node-api/run/rn-node-api-compat.json (present once that lands)
 //   sanitizers     exactly what runs under ASan/Valgrind, from .github/workflows/napi-asan.yml
 //                  (the C addon examples and their stress variants, not node-addon-examples)
+//   engines        the multi-engine verification matrix (hermes / node / bun / electron), from
+//                  out/engine-matrix.json (the engine-matrix workflow's aggregate) when given
+//                  via --engines, else the committed npm/headless-hermes/engines/matrix.json
+//   badge          the generated engine-verification badge (a failing engine can never yield a
+//                  green one), from the same engine-matrix source
 //
 // No local Hermes build is required: the bytecode is read from a `hermes` binary (the prebuilt
 // one locally, the CI build's binary in CI), and the conformance table is read, not rebuilt.
@@ -24,6 +29,8 @@
 // Usage:
 //   node scripts/gen-readme-facts.js                 # rewrite the blocks
 //   node scripts/gen-readme-facts.js --check          # CI: fail if a README drifted from the build
+//   node scripts/gen-readme-facts.js --engines out/engine-matrix.json   # point the engines/badge
+//                                                             blocks at a specific matrix (CI does this)
 
 const fs = require('fs');
 const path = require('path');
@@ -39,9 +46,6 @@ function read(rel) {
 // ---------------------------------------------------------------------------
 // platforms (from release.yml's matrix)
 // ---------------------------------------------------------------------------
-// release.yml's `platform:` value -> [display label, npm package suffix]. macos-arm64 builds on
-// GitHub's macos runners but the npm package is published as darwin-arm64, so both spellings
-// map to the same package. A platform with no entry falls back to its own value.
 const PLATFORM = {
   'linux-x64':    ['Linux x64',   'linux-x64'],
   'linux-arm64':  ['Linux arm64',  'linux-arm64'],
@@ -139,6 +143,28 @@ function rnNodeApiFacts(p) {
 }
 
 // ---------------------------------------------------------------------------
+// engine matrix (multi-engine verification + badge; the portability proof)
+// ---------------------------------------------------------------------------
+// Deterministic source resolution so two jobs never disagree: an explicit --engines path wins
+// (CI passes out/engine-matrix.json); otherwise the committed baseline
+// npm/headless-hermes/engines/matrix.json. A missing/unparseable file degrades to a pending
+// sentinel, never a crash.
+function engineMatrixFacts(enginesPath) {
+  const candidates = enginesPath
+    ? [enginesPath, path.join(ROOT, 'npm', 'headless-hermes', 'engines', 'matrix.json')]
+    : [path.join(ROOT, 'npm', 'headless-hermes', 'engines', 'matrix.json')];
+  for (const p of candidates) {
+    if (p && fs.existsSync(p)) {
+      try {
+        const d = JSON.parse(fs.readFileSync(p, 'utf8'));
+        if (d && (Array.isArray(d.order) || d.engines)) return d;
+      } catch (e) { /* keep looking */ }
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // Block renderers: each returns the block body (no markers) as an array of lines.
 // ---------------------------------------------------------------------------
 function blockPlatforms(f) {
@@ -222,7 +248,6 @@ function blockRnNodeApi(f) {
     `${byStatus('resolved').length === 1 ? 's' : ''}, ` +
     `${byStatus('fail').length} new fail${byStatus('fail').length === 1 ? 'ure' : 'ures'}.`;
   const lines = [summary, ''];
-  // Only the non-pass rows: the interesting ones, each with its upstream link.
   const interesting = rows.filter((x) => x.status && x.status !== 'pass');
   if (interesting.length) {
     lines.push('| Example / test | Status | Why |');
@@ -248,6 +273,61 @@ function blockNpmPlatforms(f) {
   return lines;
 }
 
+// Engine-matrix pending sentinel: rendered when no matrix is available in this build; --check
+// skips a block still at the sentinel (bootstrap) so the first CI run passes, and the block arms
+// itself once a maintainer regenerates the README with the aggregate present.
+const ENGINES_PENDING =
+  'The multi-engine verification matrix is generated from `out/engine-matrix.json` ' +
+  "(the `engine-matrix` workflow's aggregate, or `npm/headless-hermes/engines/matrix.json` as a baseline); " +
+  'regenerate the README after a build to populate it.';
+
+function blockEngines(f) {
+  const m = f.engines;
+  if (!m || !m.order || !m.order.length) return [ENGINES_PENDING];
+  const lines = [];
+  lines.push('| Engine | Tests | Result | Known differences |');
+  lines.push('|---|---|---|---|');
+  for (const eng of m.order) {
+    const e = m.engines[eng];
+    const t = e.tally;
+    let result;
+    if (t.fail > 0) result = `**fail** (${t.fail})`;
+    else if (t.pending > 0) result = `pending (${t.pending}) \u2014 not run here`;
+    else if (t.knownDifference > 0) result = `pass, ${t.knownDifference} known-diff`;
+    else result = 'pass';
+    // Stable ids only (from engines/known-differences.json), deduped; the human-readable reasons
+    // live in that catalog, so a reworded note never flips --check.
+    const kd = [];
+    for (const r of e.rows) {
+      if (r.status === 'known-difference' && r.note) {
+        for (const id of r.note.split(',').map((s) => s.trim()).filter(Boolean)) {
+          if (!kd.includes(id)) kd.push(id);
+        }
+      }
+    }
+    lines.push(`| \`${eng}\` | ${t.total} | ${result} | ${kd.length ? kd.map((id) => `\`${id}\``).join(', ') : '\u2014'} |`);
+  }
+  lines.push('');
+  lines.push('Each test set (`.headless/verify.json`) runs the *same* `.node` on every listed engine; ' +
+    'a row that hits a documented Node-API behavioral difference is **known-difference**, not a failure. ' +
+    'See [`docs/engine-matrix.md`](docs/engine-matrix.md) and ' +
+    '[`engines/known-differences.json`](npm/headless-hermes/engines/known-differences.json).');
+  return lines;
+}
+
+function blockBadge(f) {
+  const m = f.engines;
+  if (!m || !m.badge || !m.badge.markdown) return [ENGINES_PENDING];
+  // The badge is generated from the matrix; render its markdown (which carries its own
+  // "do not hand-edit" comment) and its endpoint JSON.
+  const lines = m.badge.markdown.split('\n');
+  const ep = m.badge.endpoint || {};
+  lines.push('');
+  lines.push(`<!-- generated endpoint: \`${ep.label} | ${ep.message}\` (${ep.color === '#4c1' ? 'green' : 'red'}) -->`);
+  lines.push('A failing engine can never yield a green badge; a pending engine is disclosed, never claimed as verified.');
+  return lines;
+}
+
 function blockMap(f) {
   return {
     'platforms': blockPlatforms(f),
@@ -257,8 +337,14 @@ function blockMap(f) {
     'sanitizers': blockSanitizers(f),
     'rn-node-api': blockRnNodeApi(f),
     'npm-platforms': blockNpmPlatforms(f),
+    'engines': blockEngines(f),
+    'badge': blockBadge(f),
   };
 }
+
+// The bootstrap sentinels: a block still at one of these is not yet armed (its source JSON
+// hasn't landed), so --check reports a note instead of drift.
+const PENDING_SENTINELS = new Set([RN_PENDING, ENGINES_PENDING]);
 
 // ---------------------------------------------------------------------------
 function replaceBlock(text, name, bodyLines) {
@@ -289,6 +375,11 @@ function compute(argv) {
   let conf = opt('--conformance') || 'out/node-api-conformance.json';
   if (!fs.existsSync(path.resolve(ROOT, conf))) conf = 'npm/headless-hermes/conformance.json';
   const rn = opt('--rn-node-api') || 'out/rn-node-api/run/rn-node-api-compat.json';
+  const enginesPath = opt('--engines'); // out/engine-matrix.json in CI; falls back to the baseline
+  // --only a,b,c: restrict to just these blocks (for a targeted regeneration that must not touch the
+  // populated blocks another job owns). No --only = every block, as before.
+  const onlyRaw = opt('--only');
+  const only = onlyRaw ? new Set(onlyRaw.split(',').map((s) => s.trim()).filter(Boolean)) : null;
 
   const files = (() => {
     const fi = args.indexOf('--files');
@@ -301,13 +392,15 @@ function compute(argv) {
     conformance: conformanceFacts(path.resolve(ROOT, conf)),
     sanitizers: sanitizerFacts(),
     'rn-node-api': rnNodeApiFacts(path.resolve(ROOT, rn)),
+    engines: engineMatrixFacts(enginesPath ? path.resolve(ROOT, enginesPath) : null),
   };
-  return { f, check, files };
+  return { f, check, files, only };
 }
 
 function main() {
-  const { f, check, files } = compute(process.argv);
-  const blocks = blockMap(f);
+  const { f, check, files, only } = compute(process.argv);
+  const allBlocks = blockMap(f);
+  const blocks = only ? Object.fromEntries(Object.entries(allBlocks).filter(([k]) => only.has(k))) : allBlocks;
   let drift = 0;
   for (const rel of files) {
     const p = path.join(ROOT, rel);
@@ -320,9 +413,10 @@ function main() {
       if (check) {
         const c = r.current.trim();
         const e = r.expected.trim();
-        if (c === RN_PENDING) {
-          // Bootstrap: the block was never populated with build data. Don't gate it yet;
-          // it arms itself once a maintainer regenerates the README with the source present.
+        if (PENDING_SENTINELS.has(c)) {
+          // Bootstrap: the block is still at a pending sentinel (its source JSON hasn't landed
+          // or a build isn't available). Don't gate it yet; it arms itself once a maintainer
+          // regenerates the README with the source present.
           if (e !== c) console.log(`note   ${rel}  [${name}]  still at the pending sentinel; the build has data to populate it`);
         } else if (e !== c) {
           console.log(`DRIFT  ${rel}  [${name}]`);
@@ -349,4 +443,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { compute, blockMap, replaceBlock, main, RN_PENDING };
+module.exports = { compute, blockMap, replaceBlock, main, RN_PENDING, ENGINES_PENDING };

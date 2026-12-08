@@ -1,0 +1,221 @@
+name: engine-matrix
+
+# The portability proof, run on CI: the SAME three C Node-API addons are built once (against the
+# published Node-API headers, so no Hermes build is needed) and loaded unmodified by each native
+# N-API engine that can run a .node today - Hermes' napi-host, Node 22, Node 24, Bun, and
+# Electron's main process. Each row runs the committed .headless/verify.json through one engine and
+# reports a tri-state (pass / known-difference / fail); a documented Node-API behavioral
+# difference is known-difference, not a failure, and a failing engine red-lights the workflow.
+#
+# The committed README's engine-matrix facts are generated from the committed baseline
+# npm/headless-hermes/engines/matrix.json (kept in sync by gen-readme-facts --check in the build
+# workflow). This job produces the FRESHEST aggregate out/engine-matrix.json + badge as an artifact
+# and gates on "no engine fails"; it does not rewrite the committed README.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Pinned: the published package supplies the Node-API headers (addons build against it) and, for
+# the hermes row, its prebuilt napi-host. Bump deliberately.
+env:
+  HH_PKG: "@qalqi/headless-hermes@0.3.0"
+  BUN_VERSION: "1.1.33"
+  ELECTRON_VERSION: "33.4.11"
+  DENO_VERSION: "2.1.4"
+  EMNAPI_VERSION: "1.11.3"
+  # emnapi 1.11.3 calls the getUnsharedTextDecoderView macro: Emscripten 6.0.0 has it, 6.0.4 and 7.0 don't.
+  EMSDK_VERSION: "6.0.0"
+
+jobs:
+  # Build the three C addons once, against the published Node-API headers, into build/napi-addons/
+  # (the same layout test.sh/CMake use), so every row loads the identical .node files.
+  build-addons:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.2
+
+      - name: Install the published package (Node-API headers + prebuilt napi-host)
+        run: npm i --no-audit --no-fund $HH_PKG
+
+      - name: Build the three C addons against the shipped headers
+        run: |
+          pkg="$(node -e 'console.log(require("path").dirname(require.resolve("@qalqi/headless-hermes-linux-x64/package.json")))')"
+          echo "HH_PLATFORM_PKG_DIR=$pkg" >> "$GITHUB_ENV"
+          bash scripts/engine-matrix-build.sh
+
+      - name: Build the wasm addons (emnapi on emsdk, for the wasm-* rows)
+        run: |
+          npm i --no-audit --no-fund "emnapi@$EMNAPI_VERSION"
+          git clone -q --depth 1 --branch "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION" >/dev/null
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION" >/dev/null
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh" >/dev/null
+          bash scripts/engine-matrix-build-wasm.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: engine-addons
+          path: |
+            build/napi-addons/
+            build/wasm-addons/
+
+  # One engine per row: run the same manifest through it, restricted to that engine, and upload
+  # its per-engine matrix JSON (a full matrix object with `order` = [this engine]).
+  matrix:
+    needs: build-addons
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: hermes,   engine: hermes,   label: "Hermes (prebuilt napi-host)", node-version: "22.23.2" }
+          - { name: node-20,  engine: node,     label: "Node 20",                     node-version: "20" }
+          - { name: node-22,  engine: node,     label: "Node 22",                     node-version: "22.23.2" }
+          - { name: node-24,  engine: node,     label: "Node 24",                     node-version: "24" }
+          - { name: bun,      engine: bun,      label: "Bun",                         node-version: "22.23.2" }
+          - { name: deno,     engine: deno,     label: "Deno",                        node-version: "22.23.2" }
+          - { name: electron, engine: electron, label: "Electron main",               node-version: "24" }
+          - { name: wasm-node, engine: wasm-node, label: "wasm (emnapi) on Node 22", node-version: "22.23.2" }
+          - { name: wasm-bun,  engine: wasm-bun,  label: "wasm (emnapi) on Bun",     node-version: "22.23.2" }
+          - { name: wasm-deno, engine: wasm-deno, label: "wasm (emnapi) on Deno",    node-version: "22.23.2" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: engine-addons
+          path: build/
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Install the published package (Node-API headers + prebuilt napi-host)
+        run: npm i --no-audit --no-fund $HH_PKG
+
+      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb # v2.0.3
+        if: matrix.engine == 'deno' || matrix.engine == 'wasm-deno'
+        with:
+          deno-version: ${{ env.DENO_VERSION }}
+
+      - name: Install the row's engine
+        run: |
+          case "${{ matrix.engine }}" in
+            node) : ;;          # provided by setup-node
+            electron)
+                  npm i --no-audit --no-fund "electron@$ELECTRON_VERSION"
+                  # The real binary, not the .bin wrapper (a Node script that spawns it as a child).
+                  bin="$(node -e 'console.log(require("electron"))')"
+                  # Ubuntu 24.04 runners: chrome-sandbox must be root-owned setuid, or Electron aborts at start.
+                  sudo chown root:root "$(dirname "$bin")/chrome-sandbox"
+                  sudo chmod 4755 "$(dirname "$bin")/chrome-sandbox"
+                  echo "HH_ELECTRON=$bin" >> "$GITHUB_ENV"
+                  # Fail here in seconds, with the reason, rather than in 120 s timeouts per test.
+                  ELECTRON_RUN_AS_NODE=1 timeout 30 "$bin" -e 'console.log("electron", process.versions.electron, "node", process.versions.node)' ;;
+            bun) npm i -g "bun@$BUN_VERSION" ;;
+            deno) deno --version ;;     # from setup-deno
+            wasm-node) npm i --no-audit --no-fund "@emnapi/runtime@$EMNAPI_VERSION" ;;
+            wasm-bun) npm i --no-audit --no-fund "@emnapi/runtime@$EMNAPI_VERSION"; npm i -g "bun@$BUN_VERSION" ;;
+            wasm-deno) npm i --no-audit --no-fund "@emnapi/runtime@$EMNAPI_VERSION"; deno --version ;;
+            hermes) : ;;        # napi-host comes from the installed platform package
+          esac
+
+      - name: Run the manifest on this engine (tri-state)
+        run: |
+          mkdir -p out
+          # Point the orchestrator at the installed prebuilt napi-host (the hermes row's runner).
+          napi="$(node -e 'console.log(require("path").join(require("path").dirname(require.resolve("@qalqi/headless-hermes-linux-x64/package.json")),"bin","napi-host"))')"
+          export HH_NAPI_HOST="$napi"
+          # node / bun resolve from PATH (setup-node / the global bun install). electron is the
+          # installed node_modules/.bin/electron, exported as HH_ELECTRON by the install step; the
+          # orchestrator runs it headless with ELECTRON_RUN_AS_NODE=1 (main process only).
+          case "${{ matrix.engine }}" in
+            electron) export HH_ELECTRON="$HH_ELECTRON" ;;
+            bun) export HH_BUN="bun" ;;
+            deno|wasm-deno) export HH_DENO="deno" ;;
+            wasm-bun) export HH_BUN="bun" ;;
+            wasm-node) export HH_NODE="node" ;;
+            node) export HH_NODE="node" ;;
+          esac
+          node npm/headless-hermes/bin/headless-hermes.js verify .headless/verify.json \
+            --engine ${{ matrix.engine }} --json > "out/engine-matrix-${{ matrix.name }}.json" || {
+              echo "::error:: ${{ matrix.engine }} row failed to run"
+              cat "out/engine-matrix-${{ matrix.name }}.json"
+              exit 1; }
+          echo "::notice:: ${{ matrix.label }}: $(node -e 'const m=JSON.parse(require("fs").readFileSync("out/engine-matrix-${{ matrix.name }}.json","utf8"));const e=m.engines[m.order[0]];console.log(e.tally.pass+" pass, "+e.tally.knownDifference+" known-diff, "+e.tally.fail+" fail"+(e.tally.pending?", "+e.tally.pending+" pending":""))')"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: engine-matrix-${{ matrix.name }}
+          path: out/engine-matrix-${{ matrix.name }}.json
+
+  # Merge the per-engine row matrices into one canonical out/engine-matrix.json (+ its badge),
+  # gate on "no engine failed" (a known-difference or a pending engine is not a failure), and
+  # publish the freshest matrix + badge as the `engine-matrix` artifact. The committed README is
+  # driven by the baseline and guarded separately; this job only reports the latest live results.
+  aggregate:
+    needs: [matrix]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.2
+
+      - name: Download every engine row's matrix
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: out/engine-matrix-rows
+          pattern: engine-matrix-*
+          merge-multiple: false
+
+      - name: Merge the rows into out/engine-matrix.json + the generated badge
+        run: |
+          node scripts/engine-matrix-aggregate.js $(find out/engine-matrix-rows -name '*.json' | sort) --out out/engine-matrix.json
+          echo "--- out/engine-matrix.json ---"
+          cat out/engine-matrix.json
+
+      - name: "Gate: no engine may genuinely fail (known-difference and pending are allowed)"
+        run: |
+          node -e '
+            const m = require("./out/engine-matrix.json");
+            if (!m.ok) {
+              const failing = m.order.filter((e) => m.engines[e].tally.fail > 0);
+              console.error("an engine failed: " + failing.join(", ") + " -> " + JSON.stringify(m.badge.endpoint));
+              process.exit(1);
+            }
+            const pending = m.order.filter((e) => m.engines[e].tally.pending > 0);
+            const note = pending.length ? " (" + pending.join(", ") + " pending - not run in this row set)" : "";
+            console.log("aggregate: " + m.badge.endpoint.message + note);
+          '
+
+      - name: Notice if the live matrix moved past the committed baseline (README sync happens in build.yml)
+        run: |
+          # The committed README's engines/badge blocks are generated from the committed baseline
+          # (npm/headless-hermes/engines/matrix.json) and hard-gated by --check in build.yml demo-linux.
+          # Here we only *notice* when a live run moved an engine to a new tri-state (e.g. an engine
+          # that was pending now runs), so the next merge can refresh the baseline without red-lighting
+          # this run. A live run that genuinely fails is already gated above.
+          if node scripts/gen-readme-facts.js --engines out/engine-matrix.json --only engines,badge --check; then
+            echo "::notice:: live engine matrix matches the committed README baseline"
+          else
+            echo "::notice:: the live engine matrix differs from the committed README baseline; a maintainer should regenerate the baseline (npm/headless-hermes/engines/matrix.json) + README to sync the badge"
+          fi
+
+      - name: Publish the freshest matrix + generated badge
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: engine-matrix
+          path: |
+            out/engine-matrix.json

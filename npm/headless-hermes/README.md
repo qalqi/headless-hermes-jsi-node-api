@@ -220,6 +220,25 @@ Memory-checked in CI (the `napi-asan` workflow): the C addon examples (the C add
 Each [release](https://github.com/qalqi/headless-hermes-jsi-node-api/releases) attaches `node-api-conformance.md` and `.json`: for every function, the Node-API version it arrived in, whether `napi-host` exports it, which tested examples call it, and the known differences (external strings are always copied; `napi_adjust_external_memory` only keeps a count).
 <!-- /facts:conformance -->
 
+<!-- facts:engines -->
+| Engine | Tests | Result | Known differences |
+|---|---|---|---|
+| `hermes` | 3 | pass | — |
+| `node` | 3 | pass | — |
+| `bun` | 3 | pass, 1 known-diff | `bun-external-arraybuffer-is-shared` |
+| `electron` | 3 | pending (3) — not run here | — |
+
+Each test set (`.headless/verify.json`) runs the *same* `.node` on every listed engine; a row that hits a documented Node-API behavioral difference is **known-difference**, not a failure. See [`docs/engine-matrix.md`](docs/engine-matrix.md) and [`engines/known-differences.json`](npm/headless-hermes/engines/known-differences.json).
+<!-- /facts:engines -->
+
+<!-- facts:badge -->
+<!-- headless-hermes engine-verification badge (generated; do not hand-edit) -->
+**Verified on hermes (`64d47e223980`) · node (`v22.20.0`) · bun (`1.1.33`)** — bun: 1 known difference(s) (electron pending — not run here)
+
+<!-- generated endpoint: `verified | verified on hermes · node · bun (bun known)` (green) -->
+A failing engine can never yield a green badge; a pending engine is disclosed, never claimed as verified.
+<!-- /facts:badge -->
+
 <!-- facts:rn-node-api -->
 Running `react-native-node-api`'s 24 addon examples/tests against this host: 20 pass, 4 known issues, 0 known issues no longer happen, 0 new failures.
 

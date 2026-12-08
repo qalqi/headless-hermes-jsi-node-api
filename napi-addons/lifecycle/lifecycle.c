@@ -44,8 +44,14 @@ static napi_value ext(napi_env env, napi_callback_info info) {
   }
   memset(data, 0, len ? (size_t)len : 1);
   napi_value ab = NULL;
-  if (napi_create_external_arraybuffer(env, data, len, free_external, NULL, &ab) != napi_ok) {
+  napi_status st = napi_create_external_arraybuffer(env, data, len, free_external, NULL, &ab);
+  if (st != napi_ok) {
+    // Say which status, so a host that refuses external memory (Electron's V8 memory cage:
+    // napi_no_external_buffers_allowed, 22) is told apart from a bug.
     free(data);
+    char msg[64];
+    snprintf(msg, sizeof msg, "napi_create_external_arraybuffer failed (status %d)", (int)st);
+    napi_throw_error(env, NULL, msg);
     return NULL;
   }
   return ab;

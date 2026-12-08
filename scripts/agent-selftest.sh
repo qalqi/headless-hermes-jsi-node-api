@@ -103,4 +103,38 @@ grep -q '^# edited' "$proj/.github/workflows/headless-hermes-verify.yml" \
   || { echo "   FAIL a second init overwrote an edited workflow"; exit 1; }
 echo "   ok init wrote 6 files; a second run kept the edited workflow"
 
+echo "5) the engine-agnostic orchestrator + aggregator (tri-state + badge)"
+# A multi-engine manifest: the same hello addon on every engine the local box can run.
+# hermes reuses the napi-host binary from section 3; node/bun are on PATH; electron is pending
+# (not installed here) so it must surface as pending, never as verified. The aggregator then
+# merges two row matrices (as CI does) and recomputes the badge.
+rowdir="$tmp/rows"; mkdir -p "$rowdir"
+if [ -n "${host:-}" ] && [ -f "$hello" ]; then
+  "$node" "$pkg/bin/headless-hermes.js" verify \
+    --engine hermes --json "$tmp/rows/hermes.json" >/dev/null 2>&1 || true
+fi
+# node + bun rows from the real npm/prebuilt env (whatever is available); a missing engine is pending.
+if [ -f "$hello" ]; then
+  cat > "$rowdir/multi.json" <<JSON
+{ "defaultEngines": ["node","bun","electron"],
+  "tests": [ { "script": "$root/napi-addons/hello/demo.js", "addon": "$hello", "expected": "$root/expected/napi-hello.txt" } ] }
+JSON
+  multi="$($node "$pkg/bin/headless-hermes.js" verify --engine node,bun,electron --json "$rowdir/multi.json" 2>/dev/null || true)"
+  if echo "$multi" | "$node" -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const m=JSON.parse(s);process.exit(m.order.includes("electron")&&m.engines.electron.tally.pending>0?0:1)})'; then
+    echo "   ok verify: an unavailable engine reports pending (never verified)"
+  else
+    echo "   FAIL the electron row did not report pending"; echo "$multi" | head; exit 1;
+  fi
+fi
+# Aggregator: merge two row matrices, recompute the badge. A known-difference row must not fail it.
+cat > "$rowdir/a.json" <<'JSON'
+{ "ok": true, "order": ["node"], "engines": { "node": { "rows": [ { "name": "x", "status": "pass", "exitCode": 0 } ], "tally": { "pass": 1, "knownDifference": 0, "fail": 0, "pending": 0, "total": 1 } } }, "meta": { "node": { "version": "v22" } } }
+JSON
+cat > "$rowdir/b.json" <<'JSON'
+{ "ok": true, "order": ["bun"], "engines": { "bun": { "rows": [ { "name": "x", "status": "known-difference", "exitCode": 1, "note": "bun-external-arraybuffer-is-shared" } ], "tally": { "pass": 0, "knownDifference": 1, "fail": 0, "pending": 0, "total": 1 } } }, "meta": { "bun": { "version": "1.1.33" } } }
+JSON
+"$node" "$root/scripts/engine-matrix-aggregate.js" "$rowdir/a.json" "$rowdir/b.json" --out "$rowdir/merged.json" \
+  || { echo "   FAIL the engine-matrix aggregator did not run"; exit 1; }
+"$node" -e 'const m=require(process.argv[1]);if(!m.badge||m.badge.endpoint.color!=="#4c1")throw new Error("badge not green for pass+known-diff: "+JSON.stringify(m.badge));console.log("   ok aggregator: a pass + known-difference matrix yields a green badge, not a fail",m.badge.endpoint.message)' "$rowdir/merged.json"
+
 echo "selftest: PASS"
