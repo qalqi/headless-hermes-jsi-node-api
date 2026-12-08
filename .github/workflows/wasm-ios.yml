@@ -1,0 +1,91 @@
+name: wasm-ios
+
+# wasm2c output on iOS: how much it adds to an arm64 binary, and what explicit bounds checks cost
+# against wasm2c's guard-page mode and native code. Compiles for the device (size only: a device
+# run needs signing) and for the simulator (size and time). docs/wasm-on-ios.md says why.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["wasm-ios/**", ".github/workflows/wasm-ios.yml", "docs/wasm-on-ios.md"]
+  push:
+    branches: [main]
+    paths: ["wasm-ios/**", ".github/workflows/wasm-ios.yml"]
+
+permissions:
+  contents: read
+
+env:
+  WABT_VERSION: "1.0.42"
+  WABT_MACOS_SHA256: "3f654779b436c628db3ca4323c51538815f5fbc887a6d5f3bb1c18d36281e240"
+  EMSDK_VERSION: "6.0.0"
+
+jobs:
+  bench:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: wabt (wasm2c and its runtime)
+        run: |
+          cd "$RUNNER_TEMP"
+          f="wabt-$WABT_VERSION-macos-arm64.tar.gz"
+          curl -fsSL -o "$f" "https://github.com/WebAssembly/wabt/releases/download/$WABT_VERSION/$f"
+          echo "$WABT_MACOS_SHA256  $f" | shasum -a 256 -c -
+          tar xzf "$f"
+          w="$RUNNER_TEMP/wabt-$WABT_VERSION"
+          "$w/bin/wasm2c" --version
+          # The archive splits the runtime (share/wabt/wasm2c/*.c, the headers under include/): gather it in one place.
+          rt="$RUNNER_TEMP/wasm2c-rt"; mkdir -p "$rt"
+          find "$w" -type f \( -name 'wasm-rt*.h' -o -name 'wasm-rt*.c' -o -name 'wasm-rt*.inc' \) -exec cp {} "$rt/" \;
+          for x in wasm-rt.h wasm-rt-impl.h wasm-rt-impl.c wasm-rt-mem-impl.c wasm-rt-mem-impl-helper.inc; do
+            if [ ! -f "$rt/$x" ]; then
+              # Not in the archive: from the same tag.
+              curl -fsSL -o "$rt/$x" "https://raw.githubusercontent.com/WebAssembly/wabt/$WABT_VERSION/wasm2c/$x"
+            fi
+          done
+          ls "$rt"
+          echo "runtime: $rt"
+          echo "WASM2C=$w/bin/wasm2c" >> "$GITHUB_ENV"
+          echo "WASM2C_RT=$rt" >> "$GITHUB_ENV"
+
+      - name: emsdk (clang for wasm32)
+        run: |
+          git clone -q --depth 1 --branch "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION" >/dev/null
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION" >/dev/null
+          echo "WASM_CLANG=$RUNNER_TEMP/emsdk/upstream/bin/clang" >> "$GITHUB_ENV"
+
+      - name: Boot a simulator
+        run: |
+          udid="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          print(next(x["udid"] for k, v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone")))')"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b >/dev/null
+          echo "simulator: $(xcrun simctl list devices | grep "$udid")"
+          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
+
+      - name: Device build (size)
+        run: wasm-ios/build.sh iphoneos out/iphoneos
+
+      - name: Simulator build and run (size, time)
+        run: wasm-ios/build.sh iphonesimulator out/iphonesimulator
+
+      - name: macOS build and run (reference)
+        run: wasm-ios/build.sh host out/macos
+
+      - name: Summary
+        run: node wasm-ios/summarize.js out/iphoneos out/iphonesimulator out/macos | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: wasm-ios
+          path: |
+            out/*/sizes.txt
+            out/*/runs.txt
+            out/*/bench.wasm
+            out/*/bench_w2c.[ch]
