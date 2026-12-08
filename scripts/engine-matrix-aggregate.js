@@ -34,9 +34,13 @@ for (const rel of inputs) {
   if (!fs.existsSync(p)) { console.error(`aggregate: missing row file ${p}`); process.exit(1); }
   const row = JSON.parse(fs.readFileSync(p, 'utf8'));
   const order = Array.isArray(row.order) && row.order.length ? row.order : Object.keys(row.engines || {});
+  // A one-engine row file (engine-matrix-<row>.json) is keyed by its row name, so two versions of one
+  // engine (node-20, node-22, node-24) stay two columns instead of the last overwriting the others.
+  const rowName = (/engine-matrix-(.+)\.json$/.exec(path.basename(p)) || [])[1];
   for (const eng of order) {
-    if (row.engines && row.engines[eng]) merged.engines[eng] = row.engines[eng];
-    if (row.meta && row.meta[eng]) merged.meta[eng] = row.meta[eng];
+    const key = order.length === 1 && rowName ? rowName : eng;
+    if (row.engines && row.engines[eng]) merged.engines[key] = row.engines[eng];
+    if (row.meta && row.meta[eng]) merged.meta[key] = row.meta[eng];
   }
   if (Array.isArray(row.knownDifferences) && row.knownDifferences.length) {
     merged.knownDifferences = row.knownDifferences; knownDiffSeen = true;
@@ -47,10 +51,10 @@ if (!knownDiffSeen && enginesMod.knownDifferences && enginesMod.knownDifferences
 }
 
 // Canonical engine order: SUPPORTED, filtered to what actually ran (or is pending).
-const SUPPORTED = enginesMod.SUPPORTED || ['hermes', 'node', 'bun', 'electron'];
-merged.order = SUPPORTED.filter((e) => merged.engines[e]).concat(
-  Object.keys(merged.engines).filter((e) => !SUPPORTED.includes(e))
-);
+const SUPPORTED = enginesMod.SUPPORTED || ['hermes', 'node', 'bun', 'deno', 'electron'];
+// A row name's engine is its first part (node-22 -> node); unknown engines go last.
+const rank = (k) => { const i = SUPPORTED.indexOf(k.split('-')[0]); return i < 0 ? SUPPORTED.length : i; };
+merged.order = Object.keys(merged.engines).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'en', { numeric: true }));
 
 merged.ok = merged.order.every((e) => merged.engines[e].tally.fail === 0);
 merged.badge = enginesMod.badge(merged, 'verified');

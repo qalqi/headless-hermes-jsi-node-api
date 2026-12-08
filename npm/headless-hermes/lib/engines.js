@@ -12,6 +12,7 @@
 //   node     -> `node --require <engines/preload.js> <script>`
 //   bun      -> `bun  --preload <engines/preload.js> <script>`
 //   electron -> `ELECTRON_RUN_AS_NODE=1 electron --require <engines/preload.js> <script>`
+//   deno     -> `deno run -A <engines/deno-run.cjs> <script>` (Deno has no --require; the entry loads the preload)
 //                (main process only; renderer / contextIsolation are out of scope)
 //
 // A row that misses the golden is reclassified to known-difference only when it matches a
@@ -39,7 +40,7 @@ function preloadPath() { return path.join(ROOT, 'engines', 'preload.js'); }
 
 // An engine binary: env override first (CI points each at a pinned build), else on PATH.
 function engineBin(engine) {
-  const o = { hermes: 'HH_NAPI_HOST', node: 'HH_NODE', bun: 'HH_BUN', electron: 'HH_ELECTRON' };
+  const o = { hermes: 'HH_NAPI_HOST', node: 'HH_NODE', bun: 'HH_BUN', deno: 'HH_DENO', electron: 'HH_ELECTRON' };
   if (o[engine] && process.env[o[engine]]) return process.env[o[engine]];
   return engine === 'electron' ? 'electron' : engine === 'node' ? 'node' : engine;
 }
@@ -101,9 +102,9 @@ function goldenOf(t, cwd) {
 function runForeign(engine, t, cwd, known) {
   const bin = engineBin(engine);
   const args = [];
-  if (engine === 'bun') args.push('--preload', preloadPath());
-  else args.push('--require', preloadPath());
-  args.push(t.script);
+  if (engine === 'bun') args.push('--preload', preloadPath(), t.script);
+  else if (engine === 'deno') args.push('run', '-A', path.join(ROOT, 'engines', 'deno-run.cjs'), t.script);
+  else args.push('--require', preloadPath(), t.script);
   if (t.args && t.args.length) args.push('--', ...t.args);
   const env = Object.assign({}, process.env, { HH_ADDONS: t.addon || '' });
   if (engine === 'node' && t.gc) env.NODE_OPTIONS = `${env.NODE_OPTIONS || ''} --expose-gc`.trim();
@@ -263,6 +264,6 @@ function svgMarkdown(matrix, clean, known, failed, pending, green) {
 }
 
 module.exports = {
-  SUPPORTED: ['hermes', 'node', 'bun', 'electron'],
+  SUPPORTED: ['hermes', 'node', 'bun', 'deno', 'electron'],
   testEngines, runMatrix, runOnEngine, badge, engineBin, engineVersion, knownDifferences: loadKnownDifferences,
 };
