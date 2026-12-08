@@ -24,6 +24,7 @@ jobs:
       HERMES_SRC_DIR: ${{ github.workspace }}/.hermes/src
       HERMES_BUILD_DIR: ${{ github.workspace }}/.hermes/build
       BUILD_TYPE: Release
+      NITRO_VERSION: "0.37.2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -48,6 +49,19 @@ jobs:
           scripts/build.sh
           scripts/test.sh
           scripts/test-cli.sh
+
+      - name: Build hermes-nitro-host (Linux; Nitro's C++ from npm) and run its demo against the golden
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p "$RUNNER_TEMP/nitro"
+          ( cd "$RUNNER_TEMP/nitro" && npm pack -q "react-native-nitro-modules@$NITRO_VERSION" && tar xzf "react-native-nitro-modules-$NITRO_VERSION.tgz" )
+          cmake -S nitro-host -B build/nitro-host -G Ninja -DCMAKE_BUILD_TYPE=Release -DNITRO_DIR="$RUNNER_TEMP/nitro/package" \
+                -DHERMES_SRC_DIR="$HERMES_SRC_DIR" -DHERMES_BUILD_DIR="$HERMES_BUILD_DIR"
+          cmake --build build/nitro-host
+          cp "$RUNNER_TEMP/nitro/package/LICENSE" build/nitro-host/LICENSE-nitro-modules
+          echo "$NITRO_VERSION" > build/nitro-host/NITRO_VERSION
+          timeout 60 build/nitro-host/hermes-nitro-host nitro-host/example/demo.js build/nitro-host/libnitromath.so > build/nitro-host/demo.out
+          diff -u expected/nitro-host.txt build/nitro-host/demo.out
 
       - name: Package
         run: scripts/package.sh

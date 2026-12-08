@@ -190,20 +190,20 @@ function blockConformance(f) {
     : `${c.exported} of ${c.total} functions of Node-API ${c.napi_version}`;
   const ex = `${c.exercised} of them are exercised by the examples in \`scripts/test.sh\``;
   return [
-    `\`napi-host\` exports ${exp}; ${ex}.`,
+    `\`hermes-napi-host\` exports ${exp}; ${ex}.`,
     'Each [release](https://github.com/qalqi/headless-hermes-jsi-node-api/releases) attaches ' +
     '`node-api-conformance.md` and `.json`: for every function, the Node-API version it arrived in, whether ' +
-    '`napi-host` exports it, which tested examples call it, and the known differences (external strings are ' +
+    '`hermes-napi-host` exports it, which tested examples call it, and the known differences (external strings are ' +
     'always copied; `napi_adjust_external_memory` only keeps a count).',
   ];
 }
 
 function blockSanitizers(f) {
   const s = f.sanitizers;
-  const ex = s.examples.map((e) => `\`napi-addons/${e}\``).join(', ') || 'the C addon examples';
+  const ex = s.examples.map((e) => `\`napi-addons/${e}\``).join(', ');
   return [
-    `Memory-checked in CI (the \`napi-asan\` workflow): the C addon examples (${ex}) and their ` +
-    'stress variants run under AddressSanitizer/LeakSanitizer and Valgrind. `napi-host` and its C ' +
+    `Memory-checked in CI (the \`napi-asan\` workflow): the C addon examples${ex ? ` (${ex})` : ''} and their ` +
+    'stress variants run under AddressSanitizer/LeakSanitizer and Valgrind. `hermes-napi-host` and its C ' +
     'addons are instrumented; the pinned Hermes is whole-archived in and uninstrumented, so a gate ' +
     "fails only when a leak points at this project's source (not the engine's GC heap).",
   ];
@@ -267,7 +267,7 @@ function blockNpmPlatforms(f) {
     lines.push(`| ${label(p)} | [\`@qalqi/headless-hermes-${npmSuffix(p)}\`](https://www.npmjs.com/package/@qalqi/headless-hermes-${npmSuffix(p)}) |`);
   }
   lines.push('');
-  lines.push('Each has `bin/` (`hermes`, `hermesc`, `hermes-jsi-run`, `napi-host`), `lib/libhermesvm` and `include/` ' +
+  lines.push('Each has `bin/` (`hermes`, `hermesc`, `hermes-napi-host`, `hermes-jsi-host`, and on Linux `hermes-nitro-host`), `lib/libhermesvm` and `include/` ' +
     '(JSI, Hermes, Node-API, `headless_hermes.h`).');
   lines.push('npm picks the one for your machine; you only ever install `@qalqi/headless-hermes`.');
   return lines;

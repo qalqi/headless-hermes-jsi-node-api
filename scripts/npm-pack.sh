@@ -27,7 +27,15 @@ for archive in "$root"/dist/hermes-*.tar.gz; do
   cp -R "$src/include/hermes/hermes.h" "$src/include/hermes/Public" "$src/include/hermes/napi" "$pkg/include/hermes/"
   cp "$src/include/headless_hermes.h" "$pkg/include/"
   cp -P "$src"/lib/libhermesvm.* "$pkg/lib/" 2>/dev/null || cp -P "$src"/lib/libhermes.* "$pkg/lib/"
-  for t in hermes hermesc hermes-jsi-run napi-host; do [ -f "$src/bin/$t" ] && cp "$src/bin/$t" "$pkg/bin/"; done
+  # The hosts under their names (hermes-<api>-host); index.js maps the old names (hermes-jsi-run, napi-host) to them.
+  for t in hermes hermesc hermes-jsi-host hermes-napi-host hermes-nitro-host; do [ -f "$src/bin/$t" ] && cp "$src/bin/$t" "$pkg/bin/"; done
+  # Archives from before the rename have only the old names.
+  for t in hermes-jsi-run napi-host; do [ -f "$src/bin/$t" ] && [ ! -L "$src/bin/$t" ] && cp "$src/bin/$t" "$pkg/bin/"; done
+  if [ -f "$src/bin/hermes-nitro-host" ]; then
+    cp -P "$src"/lib/libNitroModules.* "$pkg/lib/"
+    cp -R "$src/include/NitroModules" "$pkg/include/"
+    cp "$src/LICENSE-nitro-modules" "$pkg/"
+  fi
   cp "$src/LICENSE" "$src/LICENSE-hermes" "$src/BUILD-INFO.txt" "$src/BUILD-INFO.json" "$pkg/"
   cp -R "$src/lib/cmake" "$src/lib/pkgconfig" "$pkg/lib/"
   cat > "$pkg/package.json" <<JSON
@@ -41,7 +49,7 @@ for archive in "$root"/dist/hermes-*.tar.gz; do
   "cpu": ["$arch"],
   "hermes": { "commit": "$commit" },
   "preferUnplugged": true,
-  "files": ["include/", "lib/", "bin/", "LICENSE", "LICENSE-hermes", "BUILD-INFO.txt", "BUILD-INFO.json"]
+  "files": ["include/", "lib/", "bin/", "LICENSE", "LICENSE-hermes", "LICENSE-nitro-modules", "BUILD-INFO.txt", "BUILD-INFO.json"]
 }
 JSON
   rm -rf "$src"
