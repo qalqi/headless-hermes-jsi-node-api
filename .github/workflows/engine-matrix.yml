@@ -97,9 +97,11 @@ jobs:
                   ELECTRON_RUN_AS_NODE=1 timeout 30 "$bin" -e 'console.log("electron", process.versions.electron, "node", process.versions.node)'
                   # Diagnosis for the row's timeouts: the hello demo the way the orchestrator runs it, and without the preload.
                   pre="$(pwd)/npm/headless-hermes/engines/preload.js"
-                  echo "-- with --require"; HH_ADDONS=build/napi-addons/hello/hello.node ELECTRON_RUN_AS_NODE=1 timeout 20 "$bin" --require "$pre" napi-addons/hello/demo.js </dev/null; echo "exit $?"
-                  echo "-- script only"; ELECTRON_RUN_AS_NODE=1 timeout 20 "$bin" napi-addons/hello/demo.js </dev/null; echo "exit $?"
-                  echo "-- -e require"; ELECTRON_RUN_AS_NODE=1 timeout 20 "$bin" -e "require('$pre'); console.log('preload ok')" </dev/null; echo "exit $?" ;;
+                  echo "-- with --require"; HH_ADDONS=build/napi-addons/hello/hello.node ELECTRON_RUN_AS_NODE=1 timeout 20 "$bin" --require "$pre" napi-addons/hello/demo.js </dev/null && echo "exit 0" || echo "exit $?"
+                  echo "-- script only"; ELECTRON_RUN_AS_NODE=1 timeout 20 "$bin" napi-addons/hello/demo.js </dev/null && echo "exit 0" || echo "exit $?"
+                  echo "-- preload, no addon"; ELECTRON_RUN_AS_NODE=1 timeout 20 "$bin" --require "$pre" -e "console.log('ok')" </dev/null && echo "exit 0" || echo "exit $?"
+                  echo "-- addon via -e"; ELECTRON_RUN_AS_NODE=1 timeout 20 "$bin" -e "const a=require('./build/napi-addons/hello/hello.node'); console.log(Object.keys(a))" </dev/null && echo "exit 0" || echo "exit $?"
+                  echo "-- -e require"; ELECTRON_RUN_AS_NODE=1 timeout 20 "$bin" -e "require('$pre'); console.log('preload ok')" </dev/null && echo "exit 0" || echo "exit $?" ;;
             bun) npm i -g "bun@$BUN_VERSION" ;;
             hermes) : ;;        # napi-host comes from the installed platform package
           esac
