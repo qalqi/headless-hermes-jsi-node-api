@@ -17,9 +17,11 @@ columns):
 | `bun` | `bun --preload <engines/preload.js> <script>` | the "gate": run first, record any N-API gap, never overclaim |
 | `deno` | `deno run -A <engines/deno-run.cjs> <script>` | Deno 2; it has no `--require`, so the entry loads the preload |
 | `electron` | `ELECTRON_RUN_AS_NODE=1 electron --require <engines/preload.js> <script>` | **main process only**; renderer / `contextIsolation` are out of scope |
-| `wasm-node`, `wasm-bun`, `wasm-deno` | the host runs `<engines/wasm-run.cjs> <script>` | the same C source built to wasm32-emscripten with emnapi (`scripts/engine-matrix-build-wasm.sh`, a test's `wasmAddon`); the threaded addons (async, lifecycle) are a wasm threads build: `-pthread`, emnapi's `libemnapi-mt`, one worker per pthread; a test with no wasm build is `pending` there (`wasmPending` says why) |
+| `wasm-node`, `wasm-bun`, `wasm-deno`, `wasm-electron` | the host runs `<engines/wasm-run.cjs> <script>` (Electron as `ELECTRON_RUN_AS_NODE=1`) | the same C source built to wasm32-emscripten with emnapi (`scripts/engine-matrix-build-wasm.sh`, a test's `wasmAddon`); the threaded addons (async, lifecycle) are a wasm threads build: `-pthread`, emnapi's `libemnapi-mt`, one worker per pthread; a test with no wasm build is `pending` there (`wasmPending` says why) |
 
-The addons are built at Node-API 8 (`scripts/engine-matrix-build.sh`): they use nothing newer, and one
+The addons: three in C (hello, async, lifecycle) and one in Rust with [napi-rs](https://napi.rs/)
+(`napi-addons/rust`, crates pinned by its `Cargo.lock`), the same `.node` on every native engine; the Rust one
+has no wasm build yet. The addons are built at Node-API 8 (`scripts/engine-matrix-build.sh`): they use nothing newer, and one
 `.node` has to load everywhere. Built at 10, Node 20.20 dies with SIGSEGV at `require` instead of refusing
 the newer module, and Electron 33 (Node 20.18) hangs there and dies.
 

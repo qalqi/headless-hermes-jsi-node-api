@@ -10,7 +10,7 @@
 //   node       node                node (emnapi)                -                 -
 //   bun        bun                 bun (emnapi)                 -                 -
 //   deno       deno                deno (emnapi)                -                 -
-//   electron   electron            -                            -                 -
+//   electron   electron            electron (emnapi)            -                 -
 //
 // Modules are .node addons (napi), emnapi .mjs builds (wasm), or shared libraries exporting
 // headless_hermes_register (jsi, nitro). Every engine sets each addon as a global named after its
@@ -30,12 +30,11 @@ function unsupported(engine, api) {
   if (!ENGINES.includes(engine)) return `unknown engine '${engine}' (one of ${ENGINES.join(', ')})`;
   if (!APIS.includes(api)) return `unknown api '${api}' (one of ${APIS.join(', ')})`;
   if (engine === 'hermes' && api === 'wasm') {
-    return 'hermes-wasm-host is planned: Hermes has no WebAssembly, and Polygen (which gives an app one, ahead of time) is outdated; it waits on an updated Polygen. emnapi wasm builds run on --engine node, bun or deno.';
+    return 'hermes-wasm-host is planned: Hermes has no WebAssembly, and Polygen (which gives an app one, ahead of time) is outdated; it waits on an updated Polygen. emnapi wasm builds run on --engine node, bun, deno or electron.';
   }
   if (engine !== 'hermes' && (api === 'jsi' || api === 'nitro')) {
     return `${api === 'jsi' ? 'JSI' : 'Nitro Modules'} is React Native's engine interface (Hermes here); ${engine} doesn't have it. Use --engine hermes.`;
   }
-  if (engine === 'electron' && api === 'wasm') return 'electron has no wasm row; use --engine node, bun or deno';
   return null;
 }
 
