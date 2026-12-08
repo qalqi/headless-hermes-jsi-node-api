@@ -13,6 +13,8 @@
 //   bun      -> `bun  --preload <engines/preload.js> <script>`
 //   electron -> `ELECTRON_RUN_AS_NODE=1 electron --require <engines/preload.js> <script>`
 //   deno     -> `deno run -A <engines/deno-run.cjs> <script>` (Deno has no --require; the entry loads the preload)
+//   wasm-<h> -> host h (node, bun, deno) runs <engines/wasm-run.cjs> <script>: the addon built to wasm with emnapi
+//               (a test's `wasmAddon`); a test with no wasm build is pending on these rows
 //                (main process only; renderer / contextIsolation are out of scope)
 //
 // A row that misses the golden is reclassified to known-difference only when it matches a
@@ -49,6 +51,7 @@ function engineBin(engine) {
 // napi-host treats `--version` as a script path, so its identity comes from the env pin or
 // the installed platform package's BUILD-INFO, not from running the binary.
 function engineVersion(engine) {
+  if (engine.startsWith('wasm-')) { const v = engineVersion(engine.slice('wasm-'.length)); return v ? `emnapi on ${v}` : null; }
   if (engine === 'hermes') {
     if (process.env.HH_HERMES_COMMIT) return process.env.HH_HERMES_COMMIT.slice(0, 12);
     try {
@@ -100,13 +103,22 @@ function goldenOf(t, cwd) {
 
 // One (engine, test) run on a non-Hermes engine. Returns {status, stdout, stderr, exitCode, note}.
 function runForeign(engine, t, cwd, known) {
-  const bin = engineBin(engine);
+  const wasm = engine.startsWith('wasm-');
+  const host = wasm ? engine.slice('wasm-'.length) : engine;
+  if (wasm && !t.wasmAddon) {
+    return { status: 'pending', exitCode: null, stdout: '', stderr: '', note: t.wasmPending || 'no wasm build of this addon yet' };
+  }
+  const bin = engineBin(host);
   const args = [];
-  if (engine === 'bun') args.push('--preload', preloadPath(), t.script);
+  if (wasm) {
+    const entry = path.join(ROOT, 'engines', 'wasm-run.cjs');
+    if (host === 'deno') args.push('run', '-A', entry, t.script);
+    else args.push(entry, t.script);
+  } else if (engine === 'bun') args.push('--preload', preloadPath(), t.script);
   else if (engine === 'deno') args.push('run', '-A', path.join(ROOT, 'engines', 'deno-run.cjs'), t.script);
   else args.push('--require', preloadPath(), t.script);
   if (t.args && t.args.length) args.push('--', ...t.args);
-  const env = Object.assign({}, process.env, { HH_ADDONS: t.addon || '' });
+  const env = Object.assign({}, process.env, wasm ? { HH_WASM_ADDONS: t.wasmAddon } : { HH_ADDONS: t.addon || '' });
   if (engine === 'node' && t.gc) env.NODE_OPTIONS = `${env.NODE_OPTIONS || ''} --expose-gc`.trim();
   if (engine === 'electron') env.ELECTRON_RUN_AS_NODE = '1';
   const r = spawnSync(bin, args, {
@@ -264,6 +276,6 @@ function svgMarkdown(matrix, clean, known, failed, pending, green) {
 }
 
 module.exports = {
-  SUPPORTED: ['hermes', 'node', 'bun', 'deno', 'electron'],
+  SUPPORTED: ['hermes', 'node', 'bun', 'deno', 'electron', 'wasm-node', 'wasm-bun', 'wasm-deno'],
   testEngines, runMatrix, runOnEngine, badge, engineBin, engineVersion, knownDifferences: loadKnownDifferences,
 };

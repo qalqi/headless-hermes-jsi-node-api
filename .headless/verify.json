@@ -1,24 +1,67 @@
 {
-  "engine": { "hermesCommit": "", "bytecode": 0, "note": "Fixture for the engine-matrix CI: the pin is left empty so the matrix, which does not rebuild Hermes from a manifest-coupled commit, can replay. Set `hermesCommit` to your build's commit to have `napi-host --verify` enforce the pin (agent-selftest.sh demonstrates pin enforcement)." },
-  "defaultEngines": ["hermes", "node", "bun", "deno", "electron"],
+  "engine": {
+    "hermesCommit": "",
+    "bytecode": 0,
+    "note": "Fixture for the engine-matrix CI: the pin is left empty so the matrix, which does not rebuild Hermes from a manifest-coupled commit, can replay. Set `hermesCommit` to your build's commit to have `napi-host --verify` enforce the pin (agent-selftest.sh demonstrates pin enforcement)."
+  },
+  "defaultEngines": [
+    "hermes",
+    "node",
+    "bun",
+    "deno",
+    "electron",
+    "wasm-node",
+    "wasm-bun",
+    "wasm-deno"
+  ],
   "tests": [
     {
-      "engines": ["hermes", "node", "bun", "deno", "electron"],
+      "engines": [
+        "hermes",
+        "node",
+        "bun",
+        "deno",
+        "electron",
+        "wasm-node",
+        "wasm-bun",
+        "wasm-deno"
+      ],
       "script": "napi-addons/hello/demo.js",
       "addon": "build/napi-addons/hello/hello.node",
-      "expected": "expected/napi-hello.txt"
+      "expected": "expected/napi-hello.txt",
+      "wasmAddon": "build/wasm-addons/hello/hello.js"
     },
     {
-      "engines": ["hermes", "node", "bun", "deno", "electron"],
+      "engines": [
+        "hermes",
+        "node",
+        "bun",
+        "deno",
+        "electron",
+        "wasm-node",
+        "wasm-bun",
+        "wasm-deno"
+      ],
       "script": "napi-addons/async/demo.js",
       "addon": "build/napi-addons/async/async_addon.node",
-      "expected": "expected/napi-async.txt"
+      "expected": "expected/napi-async.txt",
+      "wasmPending": "uses pthreads and threadsafe functions: needs an emnapi wasm threads build"
     },
     {
-      "engines": ["hermes", "node", "bun", "deno", "electron"],
+      "engines": [
+        "hermes",
+        "node",
+        "bun",
+        "deno",
+        "electron",
+        "wasm-node",
+        "wasm-bun",
+        "wasm-deno"
+      ],
       "script": "napi-addons/lifecycle/lifecycle.js",
       "addon": "build/napi-addons/lifecycle/lifecycle.node",
-      "expected": "expected/napi-lifecycle.txt"
+      "expected": "expected/napi-lifecycle.txt",
+      "wasmPending": "uses pthreads and threadsafe functions: needs an emnapi wasm threads build"
     }
   ],
   "note": "Engine-agnostic verify manifest. Each test lists the engines it runs on (or uses `defaultEngines`); a legacy manifest with no engine fields runs Hermes only. The addon is the *built* .node (build/napi-addons/...), loaded by every engine; scripts and goldens are source-relative to the repo root. Documented Node-API behavioral differences live in npm/headless-hermes/engines/known-differences.json, so a row that hits one is reported as known-difference, not a failure. Electron runs its main process (Node-like); renderer/contextIsolation are out of scope. A failing engine can never yield a green badge."

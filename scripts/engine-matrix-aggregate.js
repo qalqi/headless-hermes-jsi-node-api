@@ -53,7 +53,7 @@ if (!knownDiffSeen && enginesMod.knownDifferences && enginesMod.knownDifferences
 // Canonical engine order: SUPPORTED, filtered to what actually ran (or is pending).
 const SUPPORTED = enginesMod.SUPPORTED || ['hermes', 'node', 'bun', 'deno', 'electron'];
 // A row name's engine is its first part (node-22 -> node); unknown engines go last.
-const rank = (k) => { const i = SUPPORTED.indexOf(k.split('-')[0]); return i < 0 ? SUPPORTED.length : i; };
+const rank = (k) => { let i = SUPPORTED.indexOf(k); if (i < 0) i = SUPPORTED.indexOf(k.split('-')[0]); return i < 0 ? SUPPORTED.length : i; };
 merged.order = Object.keys(merged.engines).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'en', { numeric: true }));
 
 merged.ok = merged.order.every((e) => merged.engines[e].tally.fail === 0);
