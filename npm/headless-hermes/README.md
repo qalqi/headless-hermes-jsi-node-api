@@ -86,7 +86,8 @@ $ npx headless-hermes host --engine node --api wasm demo.js ./async_addon.mjs
 | `node`, `bun`, `deno` | the engine | the engine | — | — |
 | `electron` | the engine | — | — | — |
 
-JSI and Nitro exist only on React Native's engines, so they're Hermes-only here.
+JSI and Nitro exist only on React Native's engines, so they're Hermes-only here. `--api wasm` needs emnapi's
+runtime in your project: `npm i @emnapi/runtime`.
 
 The hosts are named `hermes-<api>-host` from 0.4.0. The names before (`napi-host`, `hermes-jsi-run`) keep working;
 0.3.0 and earlier ship only those.
@@ -314,21 +315,21 @@ Each [release](https://github.com/qalqi/headless-hermes-jsi-node-api/releases) a
 | `node-20` | 3 | pass | — |
 | `node-22` | 3 | pass | — |
 | `node-24` | 3 | pass | — |
-| `bun` | 3 | pass, 1 known-diff | `bun-external-arraybuffer-is-shared` |
+| `bun` | 3 | pass | — |
 | `deno` | 3 | pass | — |
 | `electron` | 3 | pass, 1 known-diff | `electron-external-buffers-not-allowed` |
-| `wasm-node` | 3 | 1 pass, 2 pending (uses pthreads and threadsafe functions: needs an emnapi wasm threads build) | — |
-| `wasm-bun` | 3 | 1 pass, 2 pending (uses pthreads and threadsafe functions: needs an emnapi wasm threads build) | — |
-| `wasm-deno` | 3 | 1 pass, 2 pending (uses pthreads and threadsafe functions: needs an emnapi wasm threads build) | — |
+| `wasm-node` | 3 | pass | — |
+| `wasm-bun` | 3 | pass | — |
+| `wasm-deno` | 3 | pass | — |
 
 Each test set (`.headless/verify.json`) runs the *same* `.node` on every listed engine; a row that hits a documented Node-API behavioral difference is **known-difference**, not a failure. See [`docs/engine-matrix.md`](docs/engine-matrix.md) and [`engines/known-differences.json`](npm/headless-hermes/engines/known-differences.json).
 <!-- /facts:engines -->
 
 <!-- facts:badge -->
 <!-- headless-hermes engine-verification badge (generated; do not hand-edit) -->
-**Verified on hermes · node-20 · node-22 · node-24 · deno · bun · electron** — bun: 1 known difference(s); electron: 1 known difference(s) (wasm-node: 2 of 3 pending; wasm-bun: 2 of 3 pending; wasm-deno: 2 of 3 pending)
+**Verified on hermes · node-20 · node-22 · node-24 · bun · deno · wasm-node · wasm-bun · wasm-deno · electron** — electron: 1 known difference(s)
 
-<!-- generated endpoint: `verified | verified on hermes · node-20 · node-22 · node-24 · deno · bun · electron (bun known, electron known)` (green) -->
+<!-- generated endpoint: `verified | verified on hermes · node-20 · node-22 · node-24 · bun · deno · wasm-node · wasm-bun · wasm-deno · electron (electron known)` (green) -->
 A failing engine can never yield a green badge; a pending engine is disclosed, never claimed as verified.
 <!-- /facts:badge -->
 
@@ -430,6 +431,24 @@ so each tarball links to the run and source that built it.
 
 Only need `hermesc` to compile bytecode for a React Native release build? Use Meta's
 [`hermes-compiler`](https://www.npmjs.com/package/hermes-compiler). This package is for running and embedding Hermes.
+
+## What's new in 0.4.0
+
+Same Hermes as 0.3.0: `static_h` [`64d47e22`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd)
+(2026-11-30), bytecode 100.
+
+- **Hosts named `hermes-<api>-host`**: `hermes-napi-host`, `hermes-jsi-host`, and the new `hermes-nitro-host`. The old
+  names (`napi-host`, `hermes-jsi-run`) keep working.
+- **`headless-hermes host --engine <e> --api <a>`**: one command for every host. `--api` is what the module is
+  written against (`napi`, `wasm`, `jsi`, `nitro`); `--engine` defaults to `hermes`, and Node, Bun, Deno and
+  Electron run the same addon for comparison. `host --list` prints which pairs run.
+- **`hermes-nitro-host`**: [Nitro Modules](https://nitro.margelo.com) HybridObjects on headless Hermes, built against
+  `react-native-nitro-modules` 0.37 (and 0.36) in CI. Not in the platform packages yet: build it from `nitro-host/`.
+- **An engine matrix in CI**: the same addons and scripts on Hermes, Node 20/22/24, Bun, Deno and Electron, and their
+  emnapi wasm builds (threads included) on Node, Bun and Deno, against the same expected output. Every engine
+  passes; Electron has one documented difference (its V8 memory cage refuses external buffers). Found along the
+  way: [denoland/deno#37309](https://github.com/denoland/deno/issues/37309).
+- **The React Native module APIs** (JSI, Nitro, Node-API), each with its host, at the top of this README.
 
 ## What's new in 0.3.0
 

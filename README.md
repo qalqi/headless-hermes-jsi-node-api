@@ -58,21 +58,21 @@ regenerated from the CI aggregate (`out/engine-matrix.json`), so they stay true.
 | `node-20` | 3 | pass | — |
 | `node-22` | 3 | pass | — |
 | `node-24` | 3 | pass | — |
-| `bun` | 3 | pass, 1 known-diff | `bun-external-arraybuffer-is-shared` |
+| `bun` | 3 | pass | — |
 | `deno` | 3 | pass | — |
 | `electron` | 3 | pass, 1 known-diff | `electron-external-buffers-not-allowed` |
-| `wasm-node` | 3 | 1 pass, 2 pending (uses pthreads and threadsafe functions: needs an emnapi wasm threads build) | — |
-| `wasm-bun` | 3 | 1 pass, 2 pending (uses pthreads and threadsafe functions: needs an emnapi wasm threads build) | — |
-| `wasm-deno` | 3 | 1 pass, 2 pending (uses pthreads and threadsafe functions: needs an emnapi wasm threads build) | — |
+| `wasm-node` | 3 | pass | — |
+| `wasm-bun` | 3 | pass | — |
+| `wasm-deno` | 3 | pass | — |
 
 Each test set (`.headless/verify.json`) runs the *same* `.node` on every listed engine; a row that hits a documented Node-API behavioral difference is **known-difference**, not a failure. See [`docs/engine-matrix.md`](docs/engine-matrix.md) and [`engines/known-differences.json`](npm/headless-hermes/engines/known-differences.json).
 <!-- /facts:engines -->
 
 <!-- facts:badge -->
 <!-- headless-hermes engine-verification badge (generated; do not hand-edit) -->
-**Verified on hermes · node-20 · node-22 · node-24 · deno · bun · electron** — bun: 1 known difference(s); electron: 1 known difference(s) (wasm-node: 2 of 3 pending; wasm-bun: 2 of 3 pending; wasm-deno: 2 of 3 pending)
+**Verified on hermes · node-20 · node-22 · node-24 · bun · deno · wasm-node · wasm-bun · wasm-deno · electron** — electron: 1 known difference(s)
 
-<!-- generated endpoint: `verified | verified on hermes · node-20 · node-22 · node-24 · deno · bun · electron (bun known, electron known)` (green) -->
+<!-- generated endpoint: `verified | verified on hermes · node-20 · node-22 · node-24 · bun · deno · wasm-node · wasm-bun · wasm-deno · electron (electron known)` (green) -->
 A failing engine can never yield a green badge; a pending engine is disclosed, never claimed as verified.
 <!-- /facts:badge -->
 
@@ -222,6 +222,7 @@ packaging change between releases even when Hermes doesn't. Each release names t
 | Release | Hermes (`static_h`) | HBC bytecode |
 |---|---|---|
 | 0.3.0 | [`64d47e22`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd) (2026-11-30) | 100 |
+| 0.4.0 | [`64d47e22`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd) (2026-11-30) | 100 |
 | 0.2.1 | [`64d47e22`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd) (2026-11-30) | 100 |
 | 0.2.0 | [`d41288df`](https://github.com/facebook/hermes/commit/d41288df5432666c832abc2b2d8d53a14c1ec3de) (2026-11-26) | 100 |
 | 0.1.2 | [`d41288df`](https://github.com/facebook/hermes/commit/d41288df5432666c832abc2b2d8d53a14c1ec3de) (2026-11-26) | 100 |
