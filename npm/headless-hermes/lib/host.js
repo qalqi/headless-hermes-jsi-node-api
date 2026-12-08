@@ -6,7 +6,7 @@
 // have Node-API of their own (and run emnapi's wasm builds), so for them only napi and wasm apply.
 //
 //              napi                wasm                         jsi               nitro
-//   hermes     hermes-napi-host    hermes-wasm-host (planned)   hermes-jsi-host   hermes-nitro-host
+//   hermes     hermes-napi-host    hermes-wasm-host (planned)   hermes-jsi-host   hermes-nitro-host (Linux packaged)
 //   node       node                node (emnapi)                -                 -
 //   bun        bun                 bun (emnapi)                 -                 -
 //   deno       deno                deno (emnapi)                -                 -
@@ -21,21 +21,20 @@ const path = require('path');
 const ENGINES = ['hermes', 'node', 'bun', 'deno', 'electron'];
 const APIS = ['napi', 'wasm', 'jsi', 'nitro'];
 
-const HERMES_HOST = { napi: 'hermes-napi-host', jsi: 'hermes-jsi-host', nitro: 'hermes-nitro-host' };
-// A host binary from an env var instead of the platform package (a local build, or CI's pinned one).
-const HERMES_ENV = { napi: 'HH_NAPI_HOST', jsi: 'HH_JSI_HOST', nitro: 'HH_NITRO_HOST' };
+const { HOSTS: HERMES_HOST, HOST_ENV: HERMES_ENV } = require('..');
+// HERMES_ENV: a host binary from an env var instead of the platform package (a local build, or CI's pinned one).
 
 // Why a cell doesn't run, or null when it does.
 function unsupported(engine, api) {
   if (!ENGINES.includes(engine)) return `unknown engine '${engine}' (one of ${ENGINES.join(', ')})`;
   if (!APIS.includes(api)) return `unknown api '${api}' (one of ${APIS.join(', ')})`;
   if (engine === 'hermes' && api === 'wasm') {
-    return 'hermes-wasm-host is planned: Hermes has no WebAssembly, and Polygen (which gives an app one, ahead of time) is outdated; it waits on an updated Polygen. emnapi wasm builds run on --engine node, bun or deno.';
+    return 'hermes-wasm-host is planned: Hermes has no WebAssembly yet; it will be built on wasm2c. emnapi wasm builds run on --engine node, bun or deno.';
   }
   if (engine !== 'hermes' && (api === 'jsi' || api === 'nitro')) {
     return `${api === 'jsi' ? 'JSI' : 'Nitro Modules'} is React Native's engine interface (Hermes here); ${engine} doesn't have it. Use --engine hermes.`;
   }
-  if (engine === 'electron' && api === 'wasm') return 'electron has no wasm row; use --engine node, bun or deno';
+  if (engine === 'electron' && api === 'wasm') return 'not in the engine matrix yet (untested, not unsupported); use --engine node, bun or deno';
   return null;
 }
 

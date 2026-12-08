@@ -78,10 +78,16 @@ function runHost() {
   const positional = own.filter((a, i) => !a.startsWith('--') && !valueAt.has(i));
 
   if (own.includes('--list')) {
+    let here = null;
+    try { here = hh.hosts(); } catch { /* no platform package: list the grid without this machine's status */ }
     for (const engine of host.ENGINES) {
       for (const api of host.APIS) {
-        const why = host.unsupported(engine, api);
-        const what = engine === 'hermes' && !why ? host.HERMES_HOST[api] : api === 'wasm' ? `${engine} (emnapi)` : engine;
+        let why = host.unsupported(engine, api);
+        const h = here && here[api];
+        if (!why && engine === 'hermes' && h && h.status === 'source-only') {
+          why = `${h.host} isn't packaged for ${process.platform}-${process.arch}: ${h.how}`;
+        }
+        const what = engine === 'hermes' && !why ? host.HERMES_HOST[api] + (h && h.status === 'local' ? ` (local: ${h.path})` : '') : api === 'wasm' ? `${engine} (emnapi)` : engine;
         console.log(`${engine.padEnd(9)} ${api.padEnd(6)} ${why ? `no: ${why}` : what}`);
       }
     }
@@ -323,6 +329,13 @@ if (info) {
     ourBytecode = bc;
     add('ok', 'tools', `hermes runs; HBC bytecode version ${bc}`);
   }
+  // Which Hermes hosts this platform has (hh.hosts(), the same as host --list).
+  const hs = hh.hosts();
+  const here = `${process.platform}-${process.arch}`;
+  const label = (h) => (h.status === 'packaged' ? 'ok' : h.status === 'local' ? `local (${h.path})` : h.status);
+  const notes = Object.values(hs).filter((h) => h.status === 'source-only').map((h) => `; ${h.host} isn't packaged for ${here}: ${h.how}`);
+  const coreMissing = hs.napi.status === 'source-only' || hs.jsi.status === 'source-only';
+  add(coreMissing ? 'fail' : 'ok', 'hosts', Object.entries(hs).map(([api, h]) => `${api} ${label(h)}`).join(' · ') + notes.join(''));
 }
 
 // 2. The project.

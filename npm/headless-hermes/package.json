@@ -15,7 +15,17 @@
     "napi",
     "headless",
     "javascript-engine",
-    "react-native"
+    "react-native",
+    "nitro",
+    "nitro-modules",
+    "turbomodules",
+    "bun",
+    "deno",
+    "electron",
+    "wasm",
+    "emnapi",
+    "napi-rs",
+    "rust"
   ],
   "main": "index.js",
   "bin": {
