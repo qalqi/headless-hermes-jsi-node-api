@@ -6,9 +6,9 @@ no React Native, no simulator, no Metro. It is the "Node.js of React Native nati
 modules": a CLI + C++ host you can run in CI or on a desktop.
 
 ## What ships
-- `hermes-jsi-run` — a JSI host for native libraries (console, timers, async worker, a
+- `hermes-jsi-host` — a JSI host for native libraries (console, timers, async worker, a
   `post_task` thread-safe path).
-- `napi-host` — a standalone Node-API host: `require()` for `.js`/`.json`/`.node`,
+- `hermes-napi-host` — a standalone Node-API host: `require()` for `.js`/`.json`/`.node`,
   `console`, a worker pool, `post_task`, timers and microtasks. Exit codes 0/1/2 and
   `--json` (see `common/run_report.h`).
 - Prebuilt per-platform npm packages (`@qalqi/headless-hermes` + platform pkgs): the
@@ -16,11 +16,11 @@ modules": a CLI + C++ host you can run in CI or on a desktop.
 
 ## The agent channel (this repo builds it)
 The npm package ships an MCP server (`mcp-server.js`), two skills (`agent/skills/`),
-`init`, and a deterministic `.headless/verify.json` replay (`napi-host --verify`):
+`init`, and a deterministic `.headless/verify.json` replay (`hermes-napi-host --verify`):
 - **verify**: prove a `.node` runs on Hermes; leave a replayable manifest. No porting.
 - **port**: add a Node-API skin to a JSI module (additive, core untouched), proven by
-  golden-output parity between `hermes-jsi-run` and `napi-host`.
-- **CI (no AI)**: `npx napi-host --verify .headless/verify.json` replays on every PR.
+  golden-output parity between `hermes-jsi-host` and `hermes-napi-host`.
+- **CI (no AI)**: `npx hermes-napi-host --verify .headless/verify.json` replays on every PR.
 
 ## Repo layout (agent-relevant)
 - `npm/headless-hermes/` — the published package: `bin/`, `lib/verify.js`, `mcp-server.js`,

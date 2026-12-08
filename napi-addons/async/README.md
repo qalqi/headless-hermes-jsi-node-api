@@ -14,12 +14,12 @@ The `napi-asan` CI job exercises this addon's async paths under memory checks,
 on the pinned Hermes **as-is** (whole-archived, not re-instrumented). Two
 build trees run in the same job:
 
-- **Valgrind (`napi-async` demo, blocking).** A normal build of `napi-host` +
+- **Valgrind (`napi-async` demo, blocking).** A normal build of `hermes-napi-host` +
   this addon runs `demo.js` under `valgrind memcheck`
   (`scripts/valgrind-check.sh`). It fails on any Valgrind error; whole-archived
   Hermes background allocations are out of scope.
 - **ASan/LSan (`stress.js`, blocking).** A second build with
-  `-DHH_ENABLE_ASAN=ON` instruments `napi-host` and the C addons with
+  `-DHH_ENABLE_ASAN=ON` instruments `hermes-napi-host` and the C addons with
   AddressSanitizer/LeakSanitizer (the pinned Hermes stays as-is, so the check
   is scoped to the host's and the addons' own allocations, not Hermes' GC heap).
   `scripts/asan-check.sh` runs the multi-threaded `stress.js` under it and
@@ -34,7 +34,7 @@ via `print` or `console.log`. Output is deterministic and has been verified
 identical on Node and the host (`expected/napi-async-stress.txt`), so `test.sh`
 diffs it on every regular build.
 
-`-DHH_ENABLE_ASAN` defaults to **OFF**; it only affects `napi-host`,
+`-DHH_ENABLE_ASAN` defaults to **OFF**; it only affects `hermes-napi-host`,
 `napi_hello` and `napi_async` and the gate scripts. The full Node-API lifecycle
 suite (external buffers, finalizers, cleanup hooks, event-loop liveness) is a
 follow-up PR, each example verified in CI before joining `test.sh`.

@@ -1,4 +1,4 @@
-# napi-host
+# hermes-napi-host
 
 Standalone Node-API host for Hermes.
 
@@ -9,7 +9,7 @@ Loads `.node` addons via `hermes_napi_load_module` (exposing each addon on `glob
   package's `main`, `index` files; `module`, `exports`, `__filename`, `__dirname`; `process.platform`, `process.arch`,
   `process.argv`, `process.exitCode`. The script itself runs as the main module.
 - `setTimeout` / `clearTimeout`, and `setImmediate` / `clearImmediate` as zero-delay timers (Node runs immediates in a
-  phase of their own, after I/O; napi-host has one queue)
+  phase of their own, after I/O; hermes-napi-host has one queue)
 - `Promise` microtasks (`RuntimeConfig::Builder().withMicrotaskQueue(true)` and `Runtime::drainJobs()`)
 - Worker-pool `post_work` / `cancel_work` (`napi_create_async_work`, `napi_queue_async_work`, `napi_cancel_async_work`)
 - Thread-safe `post_task` and `ref_loop` / `unref_loop` (`napi_create_threadsafe_function`)
@@ -27,7 +27,7 @@ stderr at exit (or to the file):
 ```console
 $ ./napi-host --json /work/throw.js; echo "exit $?"
 before
-{"ok":false,"exitCode":1,"error":{"kind":"js","message":"Error: boom\n    at anonymous (/work/throw.js:2:16)\n    at call (native)\n    at load (napi-host:prelude.js:77:16)\n    at runMain (napi-host:prelude.js:101:9)"}}
+{"ok":false,"exitCode":1,"error":{"kind":"js","message":"Error: boom\n    at anonymous (/work/throw.js:2:16)\n    at call (native)\n    at load (hermes-napi-host:prelude.js:77:16)\n    at runMain (hermes-napi-host:prelude.js:101:9)"}}
 exit 1
 ```
 
@@ -44,7 +44,7 @@ file, a package and an addon:
 ## Building standalone
 
 ```sh
-cmake -S napi-host -B build-napi-host -G Ninja \
+cmake -S hermes-napi-host -B build-napi-host -G Ninja \
   -DHERMES_SRC_DIR=/path/to/hermes \
   -DHERMES_BUILD_DIR=/path/to/hermes-build
 cmake --build build-napi-host

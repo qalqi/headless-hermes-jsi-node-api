@@ -1,6 +1,6 @@
 # napi-addons/rust
 
-A minimal [napi-rs](https://napi.rs/) addon built with Cargo and loaded unmodified into Hermes via `napi-host`.
+A minimal [napi-rs](https://napi.rs/) addon built with Cargo and loaded unmodified into Hermes via `hermes-napi-host`.
 
 Exports:
 - `sum(a, b)` -> `a + b`

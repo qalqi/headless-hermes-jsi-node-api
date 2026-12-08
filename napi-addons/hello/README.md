@@ -1,6 +1,6 @@
 # napi-addons/hello
 
-A minimal C Node-API addon compiled against the Node-API headers only (no Hermes VM dependency; symbols resolve from `napi-host` at load time).
+A minimal C Node-API addon compiled against the Node-API headers only (no Hermes VM dependency; symbols resolve from `hermes-napi-host` at load time).
 
 Exports:
 - `hello()` -> `"hello from Node-API"`

@@ -9,11 +9,11 @@ native modules": a CLI + C++ host you run in CI or on a desktop in seconds.
 ```
 npm install @qalqi/headless-hermes
 ```
-Pulls in the prebuilt platform package (libhermesvm, `hermes`, `hermesc`, `hermes-jsi-run`,
-`napi-host`, headers, and the Node-API conformance catalog). Then:
+Pulls in the prebuilt platform package (libhermesvm, `hermes`, `hermesc`, `hermes-jsi-host`,
+`hermes-napi-host`, headers, and the Node-API conformance catalog). Then:
 ```
-npx napi-host script.js mylib.node     # require() a .node addon, unmodified
-npx napi-host --verify .headless/verify.json   # deterministic CI replay (no AI)
+npx hermes-napi-host script.js mylib.node     # require() a .node addon, unmodified
+npx hermes-napi-host --verify .headless/verify.json   # deterministic CI replay (no AI)
 ```
 
 ## The agent channel
@@ -26,7 +26,7 @@ it forever with no AI.
 | Tool | Does |
 |---|---|
 | `hermes_run` | Run a JS file on Hermes → stdout/stderr/exit. |
-| `napi_run` | Load a `.node` + run a test on `napi-host` → results. |
+| `napi_run` | Load a `.node` + run a test on `hermes-napi-host` → results. |
 | `napi_conformance` | The Node-API 10 catalog (155 fns): supported/known-different, machine-readable. |
 | `build_info` | Engine commit, the bytecode version its `hermesc` writes, N-API version. |
 | `manifest_write` | Save/update `.headless/verify.json`. |
@@ -36,7 +36,7 @@ it forever with no AI.
   manifest. Does no porting.
 - **port** (`agent/skills/headless-hermes-port/SKILL.md`): the flagship — add a Node-API skin to a JSI module,
   **additive only** (never touch the core), proven by golden-output parity between
-  `hermes-jsi-run` and `napi-host`. Human reviews the PR; the skill never auto-publishes.
+  `hermes-jsi-host` and `hermes-napi-host`. Human reviews the PR; the skill never auto-publishes.
 
 ## The manifest (the lock-in)
 ```json
@@ -44,15 +44,15 @@ it forever with no AI.
   "tests": [ { "script": "test/parity.js", "addon": "build/Release/mylib.node",
                "args": [], "expected": "test/golden/parity.txt" } ] }
 ```
-`npx napi-host --verify .headless/verify.json` → checks the engine pin, runs each test on the
-installed `napi-host`, diffs stdout against the golden file, exits non-zero on any mismatch.
+`npx hermes-napi-host --verify .headless/verify.json` → checks the engine pin, runs each test on the
+installed `hermes-napi-host`, diffs stdout against the golden file, exits non-zero on any mismatch.
 Every ported repo permanently contains this CI step — that is the distribution, not just DX.
 
 ## What this repo builds
-- `hermes-jsi-run` (JSI host) and `napi-host` (Node-API host), both embedding a pinned Hermes.
+- `hermes-jsi-host` (JSI host) and `hermes-napi-host` (Node-API host), both embedding a pinned Hermes.
 - The Node-API conformance table, generated in CI (`scripts/conformance.sh`) and shipped in the
   package (`conformance.json`) so the agent never parses 155 rows of markdown.
-- ASan/Valgrind leak gates on `napi-host` + the C addons (`.github/workflows/napi-asan.yml`).
+- ASan/Valgrind leak gates on `hermes-napi-host` + the C addons (`.github/workflows/napi-asan.yml`).
 
 ## Boundaries
 Node-API compliance is the bedrock; Hermes is the beachhead; Node/Bun/Electron are the

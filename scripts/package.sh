@@ -48,9 +48,11 @@ demos="${DEMOS_BUILD_DIR:-$root/build}"
 for t in hermes hermesc napi-runner; do
   [ -x "$build/bin/$t" ] && cp "$build/bin/$t" "$out/bin/"
 done
-for t in jsi-run/hermes-jsi-run napi-host/napi-host; do
+for t in jsi-run/hermes-jsi-host napi-host/hermes-napi-host nitro-host/hermes-nitro-host; do
   [ -x "$demos/$t" ] && cp "$demos/$t" "$out/bin/"
 done
+# The hosts' old names, for scripts and users that run them (hermes-jsi-run, napi-host).
+( cd "$out/bin" && { [ -e hermes-jsi-host ] && ln -sf hermes-jsi-host hermes-jsi-run; [ -e hermes-napi-host ] && ln -sf hermes-napi-host napi-host; true; } )
 
 # Licenses and provenance.
 cp "$src/LICENSE" "$out/LICENSE-hermes"

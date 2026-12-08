@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 'use strict';
-// Two modes:
-//   npx napi-host <script.js> [addons] [-- args]   (default: the native host)
-//   npx napi-host --verify [manifest] [--json]       (deterministic .headless/verify.json replay, no AI)
+// hermes-napi-host (napi-host is its old name, kept). Two modes:
+//   npx hermes-napi-host <script.js> [addons] [-- args]   (default: the native host)
+//   npx hermes-napi-host --verify [manifest] [--json]       (deterministic .headless/verify.json replay, no AI)
 //
-// --verify runs the installed napi-host once per test and diffs stdout against the golden files
+// --verify runs the installed hermes-napi-host once per test and diffs stdout against the golden files
 // in the manifest; it is the cheap CI replay. The manifest is written once by an agent.
 
 const { spawnSync } = require('child_process');
@@ -38,6 +38,6 @@ if (args[0] === '--verify') {
   process.exit(report.ok ? 0 : 1);
 }
 
-const r = spawnSync(require('..').bin('napi-host'), args, { stdio: 'inherit' });
+const r = spawnSync(require('..').bin('hermes-napi-host'), args, { stdio: 'inherit' });
 if (r.error) { console.error(r.error.message); process.exit(1); }
 process.exit(r.status === null ? 1 : r.status);
