@@ -138,7 +138,7 @@ default `hermes-compiler`:
 ```console
 $ npx headless-hermes doctor
 ok    platform      linux-x64: node_modules/@qalqi/headless-hermes-linux-x64
-ok    build         @qalqi/headless-hermes 0.4.1, Hermes static_h 64d47e223980, Node-API 10
+ok    build         @qalqi/headless-hermes 0.4.2, Hermes static_h 64d47e223980, Node-API 10
 ok    tools         hermes runs; HBC bytecode version 100
 ok    hosts         napi ok · jsi ok · nitro ok · wasm planned
 info  react-native  react-native 0.85.3 in package.json (not installed)
@@ -491,6 +491,25 @@ so each tarball links to the run and source that built it.
 
 Only need `hermesc` to compile bytecode for a React Native release build? Use Meta's
 [`hermes-compiler`](https://www.npmjs.com/package/hermes-compiler). This package is for running and embedding Hermes.
+
+## What's new in 0.4.2
+
+Same Hermes as 0.4.1: `static_h` [`64d47e22`](https://github.com/facebook/hermes/commit/64d47e22398073ca6a5ae65249ddcc65e85df3fd)
+(2026-11-30), bytecode 100.
+
+- **`--help` on every host.** `hermes-jsi-host`, `hermes-nitro-host` and `hermes-napi-host` print their usage, the
+  entry point a library exports (`headless_hermes_register`) and a compile line; through npm, with this install's
+  include and lib paths filled in. 0.4.1 read `--help` as a script name.
+- **`headless_hermes::nitro`** in the CMake config and **`headless-hermes-nitro`** for pkg-config (Linux): a Nitro
+  module builds in three lines of CMake.
+- **Bundled headers are system headers** (`-isystem`, `INTERFACE_SYSTEM_INCLUDE_DIRECTORIES`): warnings inside
+  Hermes', JSI's or Nitro's headers no longer fail a `-Werror` build. Under GCC, Nitro's `#pragma clang diagnostic`
+  and `HybridFunction.hpp`'s `-Wreturn-type` did.
+- **Sanitizers and coverage for your native code**: a recipe (ASan with gcov or llvm-cov, on the stock host), which
+  every release runs on its own archive with GCC and clang.
+- **`hosts()`** and a `hosts` row in `doctor`: which of the napi, jsi, nitro and wasm hosts this platform packages,
+  and how to get a missing one. More npm keywords.
+- The engine matrix adds a napi-rs (Rust) addon on every engine, and the emnapi wasm builds on Electron.
 
 ## What's new in 0.4.1
 
