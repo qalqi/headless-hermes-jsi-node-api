@@ -283,6 +283,20 @@ it, with `libNitroModules` and Nitro's headers; on macOS, build it from
 [nitro-host/](https://github.com/qalqi/headless-hermes-jsi-node-api/tree/main/nitro-host), which has the whole example,
 and point `HH_NITRO_HOST` at it. `host --list`, `doctor` and `buildInfo().hosts` say which hosts your platform has.
 
+**Build your module against it.** `npx hermes-nitro-host --help` prints the usage, the entry point a module exports
+(`extern "C" void headless_hermes_register(jsi::Runtime &, const headless_hermes_host *)`) and the compile line with
+this install's paths filled in. From CMake, link `headless_hermes::nitro`; from pkg-config, `headless-hermes-nitro`:
+
+```cmake
+find_package(headless_hermes CONFIG REQUIRED)   # -DCMAKE_PREFIX_PATH=$(node -p "require('@qalqi/headless-hermes').cmakeDir()")
+add_library(math SHARED HybridMath.cpp)
+target_compile_options(math PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(math PRIVATE headless_hermes::nitro)   # libNitroModules, <NitroModules/X.hpp>, C++20
+```
+
+The bundled headers (Hermes, JSI, Nitro) come in as system headers, so warnings inside them, such as Nitro's
+`-Wreturn-type` in `HybridFunction.hpp` under GCC, don't fail a `-Werror` build of your own code.
+
 **What you install is what's tested.** Before a release is published, its archive is unpacked and the example
 HybridObject module ([HybridMath.cpp](https://github.com/qalqi/headless-hermes-jsi-node-api/blob/main/nitro-host/example/HybridMath.cpp))
 is compiled against the archive's own `include/NitroModules/`, `libNitroModules` and `libhermesvm`, nothing from the
@@ -416,8 +430,41 @@ export PKG_CONFIG_PATH=$(node -p "require('@qalqi/headless-hermes').pkgConfigDir
 g++ host.cpp $(pkg-config --cflags --libs headless-hermes) -o host
 ```
 
-`headless_hermes::addon` builds a Node-API addon. The GitHub Release archives also carry the VM's static libraries,
-and with them `headless_hermes::napi`, for a Node-API host of your own.
+`headless_hermes::addon` builds a Node-API addon, and `headless_hermes::nitro` (pkg-config `headless-hermes-nitro`) a
+Nitro module, where the platform packages Nitro. The GitHub Release archives also carry the VM's static libraries,
+and with them `headless_hermes::napi`, for a Node-API host of your own. Every bundled include directory is added as a
+system one (`-isystem`).
+
+### Sanitizers and coverage for your native code (Linux)
+
+Build your library with ASan and coverage and run it on the stock host, with the ASan runtime preloaded (the host
+itself isn't instrumented). With [sum.cpp](https://github.com/qalqi/headless-hermes-jsi-node-api/blob/main/jsi-run/example/sum.cpp),
+built with `-DPLANT_OVERFLOW` to write one element past its buffer:
+
+```console
+$ HH=$(node -p "require('@qalqi/headless-hermes').includeDir()")/..
+$ g++ -std=c++17 -g -DPLANT_OVERFLOW -fsanitize=address -fno-omit-frame-pointer --coverage -shared -fPIC sum.cpp \
+    -isystem $HH/include -L$HH/lib -lhermesvm -Wl,-rpath,$HH/lib -o libsum.so
+$ LD_PRELOAD=$(g++ -print-file-name=libasan.so) $HH/bin/hermes-jsi-host sum.js ./libsum.so
+==21681==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x502000005ba0 at pc 0x7d5296745d12 …
+WRITE of size 4 at 0x502000005ba0 thread T0
+    #0 0x7d5296745d11 in operator() …/sum.cpp:19
+```
+
+Without `-DPLANT_OVERFLOW` it prints `sum(4) = 6` with no report (leak checking included), and the coverage is
+there to read:
+
+```console
+$ gcov -n libsum.so-sum.gcda
+File 'sum.cpp'
+Lines executed:100.00% of 10
+```
+
+With clang, use `-fprofile-instr-generate -fcoverage-mapping` instead of `--coverage`, preload
+`$(clang++ -print-file-name=libclang_rt.asan-x86_64.so)`, set `LLVM_PROFILE_FILE=sum.profraw`, then
+`llvm-profdata merge -o sum.profdata sum.profraw && llvm-cov report ./libsum.so -instr-profile=sum.profdata`. Run the
+host binary directly, not through `npx`, so the preload doesn't apply to Node as well. Every release runs both
+recipes on its own archive before it's published.
 
 ## Which Hermes?
 

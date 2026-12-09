@@ -38,6 +38,10 @@ cat > "$dir/lib/cmake/headless_hermes/headless_hermesConfig.cmake" <<'CMAKE'
 #   headless_hermes::napi       a Node-API host on the VM (static libraries, whole-archive), as napi-host is built;
 #                               GitHub Release archives only (the npm packages don't carry the static libraries)
 #   headless_hermes::addon      a Node-API addon: node_api.h; its napi_* symbols resolve from the host at load time
+#   headless_hermes::nitro      a Nitro module for hermes-nitro-host: libNitroModules, <NitroModules/X.hpp>, C++20;
+#                               archives that carry hermes-nitro-host only (Linux today)
+# Every bundled include directory is a system one (-isystem): warnings in Hermes', JSI's or Nitro's headers don't
+# fail a project built with -Werror.
 get_filename_component(_hh_root "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
 set(headless_hermes_INCLUDE_DIR "${_hh_root}/include")
 set(headless_hermes_LIB_DIR "${_hh_root}/lib")
@@ -52,12 +56,14 @@ if(NOT TARGET headless_hermes::hermesvm)
   set_target_properties(headless_hermes::hermesvm PROPERTIES
     IMPORTED_LOCATION "${_hh_vm}"
     INTERFACE_INCLUDE_DIRECTORIES "${_hh_root}/include"
+    INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${_hh_root}/include"
     INTERFACE_COMPILE_FEATURES cxx_std_17)
 endif()
 if(NOT TARGET headless_hermes::addon)
   add_library(headless_hermes::addon INTERFACE IMPORTED)
   set_target_properties(headless_hermes::addon PROPERTIES
-    INTERFACE_INCLUDE_DIRECTORIES "${_hh_root}/include")
+    INTERFACE_INCLUDE_DIRECTORIES "${_hh_root}/include"
+    INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${_hh_root}/include")
   if(APPLE)
     set_target_properties(headless_hermes::addon PROPERTIES INTERFACE_LINK_OPTIONS "-undefined;dynamic_lookup")
   endif()
@@ -78,11 +84,29 @@ if(NOT TARGET headless_hermes::napi AND EXISTS "${_hh_root}/lib/libhermesNapi.a"
   endif()
   set_target_properties(headless_hermes::napi PROPERTIES
     INTERFACE_INCLUDE_DIRECTORIES "${_hh_root}/include"
+    INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${_hh_root}/include"
     # The VM's headers must see the flags the VM was built with (a Release build: NDEBUG).
     INTERFACE_COMPILE_DEFINITIONS "NDEBUG;NAPI_VERSION=10"
     INTERFACE_COMPILE_FEATURES cxx_std_17
     INTERFACE_LINK_LIBRARIES "${_hh_link};Threads::Threads"
     INTERFACE_LINK_OPTIONS "${_hh_export}")
+endif()
+# Nitro's core and headers, as hermes-nitro-host loads them. Nitro's generated code includes <NitroModules/X.hpp> and
+# the core its headers flat (<HybridObject.hpp>), so both directories are on the path; jsi/ for <jsi/jsi.h>'s users.
+if(NOT TARGET headless_hermes::nitro AND EXISTS "${_hh_root}/include/NitroModules")
+  if(APPLE)
+    set(_hh_nitro "${_hh_root}/lib/libNitroModules.dylib")
+  else()
+    set(_hh_nitro "${_hh_root}/lib/libNitroModules.so")
+  endif()
+  add_library(headless_hermes::nitro SHARED IMPORTED)
+  set(_hh_nitro_inc "${_hh_root}/include;${_hh_root}/include/NitroModules;${_hh_root}/include/jsi")
+  set_target_properties(headless_hermes::nitro PROPERTIES
+    IMPORTED_LOCATION "${_hh_nitro}"
+    INTERFACE_INCLUDE_DIRECTORIES "${_hh_nitro_inc}"
+    INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${_hh_nitro_inc}"
+    INTERFACE_COMPILE_FEATURES cxx_std_20
+    INTERFACE_LINK_LIBRARIES headless_hermes::hermesvm)
 endif()
 set(headless_hermes_FOUND TRUE)
 CMAKE
@@ -105,6 +129,21 @@ libdir=\${prefix}/lib
 Name: headless-hermes
 Description: Hermes JavaScript engine (JSI runtime library and headers), static_h $commit
 Version: $version
-Cflags: -I\${includedir} -std=c++17
+Cflags: -isystem \${includedir} -std=c++17
 Libs: -L\${libdir} -lhermesvm -Wl,-rpath,\${libdir}
 PC
+# A Nitro module for hermes-nitro-host: pkg-config --cflags --libs headless-hermes-nitro (archives with Nitro only).
+if [ -d "$dir/include/NitroModules" ]; then
+  cat > "$dir/lib/pkgconfig/headless-hermes-nitro.pc" <<PC
+prefix=\${pcfiledir}/../..
+includedir=\${prefix}/include
+libdir=\${prefix}/lib
+
+Name: headless-hermes-nitro
+Description: Nitro Modules' core (libNitroModules) on headless Hermes, for hermes-nitro-host modules
+Version: $version
+Requires: headless-hermes
+Cflags: -isystem \${includedir}/NitroModules -isystem \${includedir}/jsi -std=c++20
+Libs: -L\${libdir} -lNitroModules
+PC
+fi
