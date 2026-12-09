@@ -1,5 +1,7 @@
-// Runs bench.c's kernels and prints one line per kernel:
-//   <variant> <kernel> <best ns of REPS runs> <checksum>
+// Runs bench.c's kernels and prints one line per timed sample:
+//   <variant> <kernel> <ns> <checksum>
+// Each kernel runs once untimed first (a warm-up: caches, page faults, branch predictors), then REPS times.
+// build.sh runs this several times, rotating native/bounds/guard, and summarize.js takes the median.
 // Built three ways by build.sh: native (-DNATIVE), and wasm2c with each memory-check mode.
 
 #include <stdint.h>
@@ -24,7 +26,7 @@ static w2c_bench inst;
 #endif
 #endif
 
-#define REPS 5
+#define REPS 3
 
 static uint64_t now_ns(void) {
   struct timespec ts;
@@ -34,16 +36,14 @@ static uint64_t now_ns(void) {
 
 #define RUN(name, iters)                                         \
   do {                                                           \
-    uint64_t best = UINT64_MAX;                                  \
-    uint32_t sum = 0;                                            \
+    uint32_t sum = CALL(name, iters); /* warm-up, untimed */     \
     for (int r = 0; r < REPS; r++) {                             \
       uint64_t t0 = now_ns();                                    \
       sum = CALL(name, iters);                                   \
       uint64_t dt = now_ns() - t0;                               \
-      if (dt < best) best = dt;                                  \
+      printf("%s %s %llu %u\n", VARIANT, #name,                 \
+             (unsigned long long)dt, sum);                       \
     }                                                            \
-    printf("%s %s %llu %u\n", VARIANT, #name,                    \
-           (unsigned long long)best, sum);                       \
   } while (0)
 
 int main(void) {
