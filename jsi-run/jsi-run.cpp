@@ -108,9 +108,41 @@ static bool loadLibrary(jsi::Runtime &rt, const char *path) {
 #endif
 }
 
+// -h / --help: usage on stdout, exit 0. The npm launchers print the same with this install's include and lib paths.
+static const char kHelp[] =
+#ifdef HH_BUILTIN_REGISTER
+    "usage: hermes-nitro-host [--json | --json=<file>] <script.js> [<module library> ...]\n"
+    "\n"
+    "Runs <script.js> on Hermes with Nitro Modules' core installed (NitroModulesProxy). Each module library is\n"
+    "loaded first and registers its HybridObjects, as the module's Android OnLoad does, from:\n"
+    "  extern \"C\" void headless_hermes_register(facebook::jsi::Runtime &, const headless_hermes_host *);\n"
+    "\n"
+    "Build a module against this archive (C++20; the bundled headers as system ones, so -Werror holds):\n"
+    "  c++ -std=c++20 -shared -fPIC module.cpp -isystem <include> -isystem <include>/NitroModules \\\n"
+    "      -isystem <include>/jsi -L<lib> -lNitroModules -lhermesvm -Wl,-rpath,<lib> -o libmodule.so\n"
+    "  CMake: find_package(headless_hermes CONFIG REQUIRED), then link headless_hermes::nitro\n"
+#else
+    "usage: hermes-jsi-host [--json | --json=<file>] <script.js> [<library> ...]\n"
+    "\n"
+    "Runs <script.js> on Hermes with each JSI library loaded first, in the order given. A library exports\n"
+    "  extern \"C\" void headless_hermes_register(facebook::jsi::Runtime &, const headless_hermes_host *);\n"
+    "  (headless_hermes.h: timers and posting back to the JS thread), or registerNatives(facebook::jsi::Runtime &).\n"
+    "\n"
+    "Build a library against this archive:\n"
+    "  c++ -std=c++17 -shared -fPIC lib.cpp -isystem <include> -L<lib> -lhermesvm -Wl,-rpath,<lib> -o liblib.so\n"
+    "  CMake: find_package(headless_hermes CONFIG REQUIRED), then link headless_hermes::hermesvm\n"
+#endif
+    "\n"
+    "Exit: 0 when no timers, posted tasks or refs remain; 1 after an uncaught exception; 2 when the host fails.\n"
+    "--json: a run report (common/run_report.h). npx headless-hermes doctor: what this install has.\n";
+
 int main(int argc, char **argv) {
   using headless_hermes::report;
   using headless_hermes::RunError;
+  if (argc == 2 && (std::string(argv[1]) == "--help" || std::string(argv[1]) == "-h")) {
+    fputs(kHelp, stdout);
+    return 0;
+  }
   if (!report().takeOptions(argc, argv) || argc < 2) {
     report().error(RunError::Host, std::string("usage: ") + argv[0] + " [--json | --json=<file>] <script.js> [<library> ...]");
     return report().finish();

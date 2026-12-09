@@ -7,6 +7,8 @@ if (!bin) {
   try { bin = require('..').bin('hermes-nitro-host'); }
   catch (e) { console.error(e.message); process.exit(2); }
 }
+const help = require('../lib/help.js');
+if (help.isHelp(process.argv.slice(2))) process.exit(help.printHelp(bin));
 const r = spawnSync(bin, process.argv.slice(2), { stdio: 'inherit' });
 if (r.error) { console.error(r.error.message); process.exit(1); }
 process.exit(r.status === null ? 1 : r.status);

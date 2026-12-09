@@ -38,6 +38,8 @@ if (args[0] === '--verify') {
   process.exit(report.ok ? 0 : 1);
 }
 
+const help = require('../lib/help.js');
+if (help.isHelp(args)) process.exit(help.printHelp(require('..').bin('hermes-napi-host')));
 const r = spawnSync(require('..').bin('hermes-napi-host'), args, { stdio: 'inherit' });
 if (r.error) { console.error(r.error.message); process.exit(1); }
 process.exit(r.status === null ? 1 : r.status);

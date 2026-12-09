@@ -838,9 +838,27 @@ bool registerHostGlobals(napi_env env, EventLoop &loop) {
 
 } // namespace
 
+static const char kHelp[] =
+    "usage: hermes-napi-host [--json | --json=<file>] <script.js> [<addon.node> ...] [-- <script arguments>]\n"
+    "\n"
+    "Runs <script.js> on Hermes through Node-API (all of Node-API 10). Each addon is loaded first and its exports\n"
+    "become a global named after the file; require() loads addons and .js files from the script too. What follows\n"
+    "-- is the script's process.argv.\n"
+    "\n"
+    "Build an addon against this archive (its napi_* symbols resolve from the host when it loads):\n"
+    "  cc -shared -fPIC addon.c -isystem <include> -o addon.node        (macOS: -undefined dynamic_lookup)\n"
+    "  CMake: find_package(headless_hermes CONFIG REQUIRED), then link headless_hermes::addon\n"
+    "\n"
+    "Exit: 0 when the event loop is empty; 1 after an uncaught exception; 2 when the host fails.\n"
+    "--json: a run report (common/run_report.h). npx hermes-napi-host --verify: replay .headless/verify.json.\n";
+
 int main(int argc, char **argv) {
   using headless_hermes::report;
   using headless_hermes::RunError;
+  if (argc == 2 && (std::string(argv[1]) == "--help" || std::string(argv[1]) == "-h")) {
+    fputs(kHelp, stdout);
+    return 0;
+  }
   // Exit codes and --json: common/run_report.h.
   if (!report().takeOptions(argc, argv) || argc < 2) {
     report().error(RunError::Host,
