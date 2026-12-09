@@ -133,6 +133,7 @@ Cflags: -isystem \${includedir} -std=c++17
 Libs: -L\${libdir} -lhermesvm -Wl,-rpath,\${libdir}
 PC
 # A Nitro module for hermes-nitro-host: pkg-config --cflags --libs headless-hermes-nitro (archives with Nitro only).
+# Self-contained, no Requires: headless-hermes, whose -std=c++17 would come after this file's -std=c++20 and win.
 if [ -d "$dir/include/NitroModules" ]; then
   cat > "$dir/lib/pkgconfig/headless-hermes-nitro.pc" <<PC
 prefix=\${pcfiledir}/../..
@@ -142,8 +143,7 @@ libdir=\${prefix}/lib
 Name: headless-hermes-nitro
 Description: Nitro Modules' core (libNitroModules) on headless Hermes, for hermes-nitro-host modules
 Version: $version
-Requires: headless-hermes
-Cflags: -isystem \${includedir}/NitroModules -isystem \${includedir}/jsi -std=c++20
-Libs: -L\${libdir} -lNitroModules
+Cflags: -isystem \${includedir} -isystem \${includedir}/NitroModules -isystem \${includedir}/jsi -std=c++20
+Libs: -L\${libdir} -lNitroModules -lhermesvm -Wl,-rpath,\${libdir}
 PC
 fi
