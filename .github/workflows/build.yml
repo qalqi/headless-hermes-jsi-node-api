@@ -98,8 +98,22 @@ jobs:
       - name: Known issue tsfn-teardown-hang still reproduces on the pinned Hermes
         run: scripts/repro-tsfn-teardown.sh build
 
+      # A newer Hermes than the pinned one: the READMEs name the pinned commit, so that block is rewritten here and goes
+      # into the pull request that bumps it (hermes-update.yml). Every other fact is still checked below.
+      - name: Name the Hermes given by the caller in the READMEs
+        if: inputs.hermes_commit != ''
+        run: node scripts/gen-readme-facts.js --hermes-bin "$HERMES_BUILD_DIR/bin/hermes" --only hermes
+
       - name: Check the README's facts match this build
         run: node scripts/gen-readme-facts.js --hermes-bin "$HERMES_BUILD_DIR/bin/hermes" --check
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.hermes_commit != ''
+        with:
+          name: hermes-bump-readmes
+          path: |
+            README.md
+            npm/headless-hermes/README.md
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
